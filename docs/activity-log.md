@@ -253,3 +253,10 @@ Analizzare il progetto TS-API Portal e recuperare le specifiche delle API dal ge
 - Build produzione completata con Node v24.22.3 / Next.js 15.5.14; avviso non bloccante: binario nativo `@next/swc-win32-x64-msvc` non caricabile su questo runtime (fallback WASM).
 - Server di produzione avviato su porta 3000 (in ascolto su tutte le interfacce): verificato HTTP 200 da localhost, 10.0.0.55, 10.0.0.57 e 11.0.0.81.
 - Cache SQL `TSApiLocalCache` raggiungibile ma vuota (0 righe in tutte le tabelle `cache_*`, nessun job di sync) e gestionale non raggiungibile in quel momento: sync baseline non eseguita.
+
+### Sync completa di baseline (gestionale di nuovo raggiungibile)
+
+- Verificata la raggiungibilità del gestionale su `192.168.178.74:9080` (via VPN) e su `miorouter.homeip.net:9080` (URL configurato in `.env.local`); API operativa con le credenziali configurate.
+- Avviata sync completa manuale: job `sync_1797846963064`, `syncMode=full`, `scope.type=full`, `pageSize=100`, `maxPages=1000`. Esito `success`, 0 errori, durata ~99 minuti (10:56 → 11:35).
+- Righe inserite: 78.271 totali — clienti 107, fornitori 523, articoli 5.224, ordini 11.291, righe ordine 61.126. Conteggi verificati via `/api/local/meta` e `/api/local/[resource]`, coerenti con lo snapshot di marzo 2026.
+- `/api/sync/history` mostra il job; pagine simulate, Explorer e ricerca ora hanno dati.
