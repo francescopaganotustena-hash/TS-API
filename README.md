@@ -69,6 +69,17 @@ Dalla pagina Progetti dell'Explorer selezionare un progetto (o un suo nodo WBS):
 - **Export Excel/CSV:** pulsante "Esporta Excel/CSV" → file `WBS_<codice>.csv` (separatore `;`, decimali con virgola, BOM UTF-8) con le sole colonne visibili, le righe filtrate/ordinate e la riga totale.
 - **API:** il filtro esatto `codProgExact` su `GET /api/local/progetti?codProgExact=<codice>` alimenta la vista.
 
+## Versamento ore (progetto/WBS → dipendente)
+
+La connessione al DB gestionale Alyante è configurata in `.env.local` con le variabili `GESTIONALE_DB_SERVER`, `GESTIONALE_DB_PORT`, `GESTIONALE_DB_NAME` (`BEPWATER`), `GESTIONALE_DB_USER`, `GESTIONALE_DB_PASSWORD` (segnaposto in `.env.example`; nessuna credenziale in git). Il login usato scrive sul DB gestionale: usare solo in ambiente di test.
+
+- **Accesso:** dalla vista WBS → pulsante **"Carica ore"** → `/wbs/ore?codProg=<codice>` (anche dal pannello dettaglio dell'Explorer).
+- **Maschera:** selettore **Progetto / Commessa** → **Dipendente** (`PD06_DIPENDENTI`), poi **Nodo WBS** (`PD0C_NODO`), **Attività** (di progetto `PD0D_ATTIVITA` o generiche `PD66_ATTIVITAGEN` AG1–AG4/ING), data, **ore decimali**, **costo orario €/h (predefinito 10 €)**, commessa opzionale, note. Importo calcolato = ore × costo. Tutti gli utenti del portale possono caricare (il portale non ha autenticazione).
+- **Scrittura:** validazione con `SPVC_TEST_VERSAMENTI` (codici errore Alyante mappati in messaggi) e inserimento transazionale con `SPVC_UPD_VERSAMENTI` in `PD44_VERSORE` (+ riga di collegamento `VC6A_LNKTAB`); note e commessa aggiornate sullo stesso record. Il campo codice progetto di PD44 (`PD44_CODPROG_PD14`) riferisce `PD68_PROGETTI.PD68_CODPROG`.
+- **Contabilità popolata automaticamente:** valuta `EURO`, unità tempo `2` (ore), `INDTIPOVERS=2`, causale `COST` (Costo generico), `PDC=80`, conto origine `7200050000` (Salari e stipendi), conto destinazione `7200300000` (Altri costi del personale), stessi codici per i campi VDS.
+- **Lettura:** `GET /api/wbs/ore?codProg=<codice>` restituisce dipendenti, nodi WBS, attività, versamenti, totali per nodo/dipendente; `POST /api/wbs/ore` registra un versamento. La vista `/wbs` mostra le colonne **Ore uomo** e **Costo ore** per nodo e i totali di progetto.
+- **Dati di prova inseriti:** progetto `331-19` → due versamenti di test (2 h su `COMMESSA` + 1 h su `PROGETTO`, dipendente `001`, costo 10 €/h).
+
 ## Sync: modalità e rollback
 
 - **Full manuale (default):** unica modalità attiva se i flag non sono impostati.

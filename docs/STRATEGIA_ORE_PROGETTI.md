@@ -178,3 +178,15 @@ Flusso lato server (route Next.js, es. `POST /api/wbs/ore`):
 `PD04_QUALIFICHE`, `PD05_COSTIRIF`, `PD09_ORETURNI`, `PD0S_RISORSEATT`, `PD0H_LEGDISBAPROG`,
 `VC6A_LNKTAB`, `SPVC_TEST_VERSAMENTI`, `SPVC_UPD_VERSAMENTI`, `SPVC_REG_TESDELVERSORE`,
 `VPDS_RISORSEATT`, `VPDS_RISORSEATT_PRCONS`, `QLK_VISTAORECONSUNTIVEODL`.
+
+## 7) Stato implementazione (2026-12-21) — ambiente di test
+
+Scelte confermate dall'utente e realizzate:
+- ambiente di **test**: nessuna particolare restrizione di sicurezza sul DB; connessione via `GESTIONALE_DB_*` in `.env.local` (`BEPWATER`, utente `sa`), credenziali non in git.
+- versamento **per commessa/progetto e poi per dipendente**: il form parte dal progetto selezionato (`/wbs/ore?codProg=…`), poi dipendente, nodo WBS e attività.
+- **costo orario predefinito 10 €/h** per dipendente (campo modificabile); importo = ore × costo.
+- **causale e conti contabili popolati**: valuta `EURO`, UM tempo `2` (ore), `INDTIPOVERS=2`, causale `COST`, PDC `80`, conto origine `7200050000` (Salari e stipendi), conto destinazione `7200300000` (Altri costi del personale), stessi codici per VDS. In BEPWATER le tabelle di correlazione per la proposta automatica (`CI29`, `CI11`, `CI30`, `CI31`) sono vuote → valori scelti e passati direttamente alla SP.
+- **tutti gli utenti** possono caricare/valorizzare (nessuna autenticazione sul portale).
+
+File aggiunti: `lib/bepWater.ts`, `app/api/wbs/ore/route.ts`, `app/wbs/ore/page.tsx`; modificati `app/wbs/page.tsx` (colonne Ore uomo / Costo ore, link "Carica ore"), `app/page.tsx` (link "Carica ore"), `.env.example`.
+Verifiche: vedi [activity-log.md](activity-log.md) — test #37 (2 h COMMESSA) e #38 (1 h PROGETTO), totale 3 h / 30 € sul progetto 331-19; validazione con nodo inesistente → HTTP 400 senza inserimento. I due versamenti di test sono lasciati sul progetto 331-19.

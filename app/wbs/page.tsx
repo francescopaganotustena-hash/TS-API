@@ -44,6 +44,9 @@ const WBS_COLUMNS: WbsColumn[] = [
   { key: "importoval", label: "Valore", kind: "money", width: 115, group: "Importi", visibleByDefault: true, total: true, align: "right" },
   { key: "impprevcalc", label: "Importo previsto calcolato", kind: "money", width: 160, group: "Importi", visibleByDefault: true, total: true, align: "right" },
 
+  { key: "__oreUomo", label: "Ore uomo", kind: "number", width: 95, group: "Ore", visibleByDefault: true, total: true, align: "right" },
+  { key: "__costoOre", label: "Costo ore", kind: "money", width: 120, group: "Ore", visibleByDefault: true, total: true, align: "right" },
+
   { key: "percmargine", label: "Margine %", kind: "percent", width: 90, group: "Analisi", visibleByDefault: true, align: "right" },
   { key: "duratagg", label: "Durata", kind: "number", width: 85, group: "Analisi", visibleByDefault: true, align: "right" },
   { key: "valutaCg08", label: "Valuta", kind: "text", width: 70, group: "Analisi", visibleByDefault: true },
@@ -57,7 +60,7 @@ const WBS_COLUMNS: WbsColumn[] = [
   { key: "flgIvacomp", label: "Flag IVA compensi", kind: "flag", width: 135, group: "Flag", visibleByDefault: false },
 ];
 
-const COLUMN_GROUPS = ["Base", "Date", "Costi", "Importi", "Analisi", "Flag"];
+const COLUMN_GROUPS = ["Base", "Date", "Costi", "Importi", "Ore", "Analisi", "Flag"];
 const NUMBER_KINDS: ColumnKind[] = ["money", "number", "percent", "iva", "flag"];
 
 function isRecord(value: unknown): value is Row {
@@ -206,6 +209,7 @@ export default function WbsPage() {
   const [selectedRow, setSelectedRow] = useState<Row | null>(null);
   const [showColumns, setShowColumns] = useState(false);
   const [exportInfo, setExportInfo] = useState<string | null>(null);
+  const [oreByNode, setOreByNode] = useState<Record<string, { ore: number; importo: number }>>({});
 
   useEffect(() => {
     const value = new URL(window.location.href).searchParams.get("codProg")?.trim() ?? "";
@@ -257,10 +261,46 @@ export default function WbsPage() {
     };
   }, [paramReady, codProg]);
 
+  useEffect(() => {
+    if (!paramReady || !codProg) return;
+    let cancelled = false;
+    setOreByNode({});
+    (async () => {
+      try {
+        const response = await fetch(`/api/wbs/ore?codProg=${encodeURIComponent(codProg)}`, {
+          headers: { Accept: "application/json" },
+          cache: "no-store",
+        });
+        if (!response.ok) return;
+        const payload = (await response.json()) as {
+          perNodo?: Array<{ codNodo?: string; ore?: number; importo?: number }>;
+        };
+        const map: Record<string, { ore: number; importo: number }> = {};
+        for (const item of payload?.perNodo ?? []) {
+          map[asText(item.codNodo)] = { ore: Number(item.ore) || 0, importo: Number(item.importo) || 0 };
+        }
+        if (!cancelled) setOreByNode(map);
+      } catch {
+        // le ore restano a zero se il DB gestionale non risponde
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [paramReady, codProg]);
+
   const nodes = useMemo<Row[]>(() => {
     const raw = project?.nodi;
-    return Array.isArray(raw) ? raw.filter(isRecord) : [];
-  }, [project]);
+    const list = Array.isArray(raw) ? raw.filter(isRecord) : [];
+    return list.map((node) => {
+      const summary = oreByNode[asText(node.codNodo)];
+      return {
+        ...node,
+        __oreUomo: summary?.ore ?? 0,
+        __costoOre: summary?.importo ?? 0,
+      };
+    });
+  }, [project, oreByNode]);
 
   const visibleColumns = useMemo(
     () => WBS_COLUMNS.filter((column) => visibleKeys.has(column.key)),
@@ -441,6 +481,12 @@ export default function WbsPage() {
               >
                 Colonne
               </button>
+              <Link
+                href={`/wbs/ore?codProg=${encodeURIComponent(codProg)}`}
+                className="rounded-lg border border-sky-300 bg-sky-50 px-2.5 py-1.5 text-xs font-semibold text-sky-800 hover:bg-sky-100"
+              >
+                Carica ore
+              </Link>
               <button
                 type="button"
                 onClick={exportCsv}
@@ -474,6 +520,14 @@ export default function WbsPage() {
               </span>
               <span>
                 Valore <span className="font-mono font-semibold text-slate-900">{formatMoney(projectTotals.importoval ?? 0)}</span>
+              </span>
+              <span>
+                Ore uomo{" "}
+                <span className="font-mono font-semibold text-slate-900">{formatNumber(projectTotals.__oreUomo ?? 0)} h</span>
+              </span>
+              <span>
+                Costo ore{" "}
+                <span className="font-mono font-semibold text-slate-900">{formatMoney(projectTotals.__costoOre ?? 0)}</span>
               </span>
             </div>
           )}

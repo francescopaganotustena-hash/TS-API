@@ -40,6 +40,13 @@ SQLSERVER_CONNECTION_TIMEOUT_MS=30000
 # Sync behavior
 SYNC_INCREMENTAL_ENABLED=false
 SYNC_ON_DEMAND_ENABLED=false
+
+# Gestionale Alyante - SQL Server per versamento ore (solo ambiente di test)
+GESTIONALE_DB_SERVER=<host>
+GESTIONALE_DB_PORT=1433
+GESTIONALE_DB_NAME=<database gestionale>
+GESTIONALE_DB_USER=<utente sql>
+GESTIONALE_DB_PASSWORD=<password>
 ```
 
 Note operative:

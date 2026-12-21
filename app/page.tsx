@@ -1278,6 +1278,14 @@ export default function Home() {
                       Apri vista WBS
                     </a>
                   )}
+                  {selectedWbsLink && (
+                    <a
+                      href={selectedWbsLink.replace(/^\/wbs\?/, "/wbs/ore?")}
+                      className="rounded-lg border border-sky-300 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-800 hover:bg-sky-100"
+                    >
+                      Carica ore
+                    </a>
+                  )}
                 </div>
               }
             />
