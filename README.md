@@ -59,6 +59,16 @@ Aprire `http://localhost:3000`.
 3. Attendi il completamento del job.
 4. Torna all'Explorer e naviga l'albero.
 
+## Vista WBS in stile Excel
+
+Dalla pagina Progetti dell'Explorer selezionare un progetto (o un suo nodo WBS): compare il link **"Apri vista WBS (Excel)"** (in testata e nel pannello dettaglio). La vista è anche raggiungibile direttamente con `/wbs?codProg=<codice>` (es. `/wbs?codProg=331-19`).
+
+- **Griglia:** tutte le colonne WBS (Codice WBS, Descrizione, Descrizione estesa, Ditta, date previste/pianificate/effettive, costi previsti/effettivo/ordinato, importi/valore, margine %, durata, valuta, aliquota IVA, flag) con pannello **Colonne** mostra/nascondi e "Ripristina predefinite".
+- **Excel-like:** prima colonna (Codice WBS) e intestazioni bloccate, colonne ridimensionabili trascinando il bordo dell'intestazione, ordinamento cliccando le intestazioni (ASC/DESC), filtro rapido sulle righe, riga **TOTALE** in fondo (somma dei nodi filtrati), strip con i totali di progetto.
+- **Drilldown:** click su una riga → dettaglio del nodo WBS nel pannello laterale (tutti i campi + Raw JSON).
+- **Export Excel/CSV:** pulsante "Esporta Excel/CSV" → file `WBS_<codice>.csv` (separatore `;`, decimali con virgola, BOM UTF-8) con le sole colonne visibili, le righe filtrate/ordinate e la riga totale.
+- **API:** il filtro esatto `codProgExact` su `GET /api/local/progetti?codProgExact=<codice>` alimenta la vista.
+
 ## Sync: modalità e rollback
 
 - **Full manuale (default):** unica modalità attiva se i flag non sono impostati.

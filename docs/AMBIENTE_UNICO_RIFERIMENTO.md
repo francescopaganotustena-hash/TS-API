@@ -93,6 +93,7 @@ Con il flag a `false` (default) le GET locali servono solo la cache.
 - `GET /api/local/ordini`
 - `GET /api/local/righeOrdine`
 - `GET /api/local/progetti`
+  - filtro esatto usato dalla vista WBS: `GET /api/local/progetti?codProgExact=<codice>&pageSize=5`
 - `GET /api/local/meta`
 - `POST /api/sync/start`
 - `POST /api/sync/cancel`

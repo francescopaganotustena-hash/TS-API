@@ -703,6 +703,11 @@ function buildResourceFilterDescriptors(resource: SyncResource, filters: Record<
     }
 
     if (resource === "progetti") {
+      if (normalizedKey === "codprogexact") {
+        const paramName = nextParam();
+        descriptors.push({ clause: `cod_prog = @${paramName}`, paramName, value });
+        continue;
+      }
       if (normalizedKey === "codprog" || normalizedKey === "codiceprogetto") {
         addLike("cod_prog", value);
         continue;

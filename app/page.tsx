@@ -1144,6 +1144,17 @@ export default function Home() {
     return `/ddt-simulato?numReg=${encodeURIComponent(numReg)}`;
   }, [detailNode]);
 
+  const selectedWbsLink = useMemo(() => {
+    if (activeResource !== "progetti" || !selectedNode) return null;
+    const raw = (selectedNode.raw ?? {}) as Row;
+    const code =
+      asText(getByPath(raw, "codProg")) ??
+      asText(getByPath(raw, "codProgPd68")) ??
+      (selectedNode.id.startsWith("progetti:") ? selectedNode.id.split(":")[1] : undefined);
+    if (!code) return null;
+    return `/wbs?codProg=${encodeURIComponent(code)}`;
+  }, [activeResource, selectedNode]);
+
   const rootCount = dataByResource[activeResource]?.length ?? treeNodes.length;
 
   return (
@@ -1175,8 +1186,16 @@ export default function Home() {
           />
 
           <section className="flex min-h-0 flex-col border-r border-slate-200">
-            <header className="h-11 border-b border-slate-200 bg-white px-4 text-xs text-slate-500 flex items-center mono">
-              TS-API Explorer
+            <header className="h-11 border-b border-slate-200 bg-white px-4 text-xs text-slate-500 flex items-center gap-3 mono">
+              <span>TS-API Explorer</span>
+              {selectedWbsLink && (
+                <a
+                  href={selectedWbsLink}
+                  className="ml-auto rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900"
+                >
+                  Apri vista WBS (Excel)
+                </a>
+              )}
             </header>
 
             {error && (
@@ -1251,6 +1270,14 @@ export default function Home() {
                       DDT Simulato
                     </a>
                   )}
+                  {selectedWbsLink && (
+                    <a
+                      href={selectedWbsLink}
+                      className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900"
+                    >
+                      Apri vista WBS
+                    </a>
+                  )}
                 </div>
               }
             />
@@ -1260,4 +1287,3 @@ export default function Home() {
     </main>
   );
 }
-
