@@ -184,7 +184,7 @@ const DETAIL_FIELD_TEMPLATES: Record<ExplorerResource, Array<{ label: string; pa
     { label: "Durata", paths: ["duratagg"], mono: true },
     { label: "Valuta", paths: ["valutaCg08"] },
     { label: "Aliquota IVA", paths: ["alivaCg28"] },
-    { label: "Tipo progetto", paths: ["tipoprog", "tipoPd"] },
+    { label: "Tipo progetto", paths: ["tipoPd.descr", "tipoprog.descr", "tipoPd.codice", "tipoprog.codice"] },
   ],
 };
 
@@ -231,6 +231,78 @@ export function buildResourceStats(dataByResource: Partial<Record<ExplorerResour
   };
 }
 
+function toEconomicsNumber(value: unknown): number {
+  if (value === null || value === undefined || value === "") return 0;
+  if (typeof value === "number") return Number.isFinite(value) ? value : 0;
+  const parsed = Number(String(value).replace(/\s/g, "").replace(",", "."));
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function formatEuroValue(value: number): string {
+  return new Intl.NumberFormat("it-IT", {
+    style: "currency",
+    currency: "EUR",
+    maximumFractionDigits: 2,
+  }).format(value);
+}
+
+function summarizeEconomics(row: AnyRecord): string | undefined {
+  const parts: string[] = [];
+  const addAmount = (label: string, key: string) => {
+    const value = toEconomicsNumber(row[key]);
+    if (value !== 0) parts.push(`${label} ${formatEuroValue(value)}`);
+  };
+  addAmount("Importo", "importo");
+  addAmount("Costo eff.", "costoeffettivo");
+  addAmount("Costo ord.", "costoordinato");
+  addAmount("Costo prev. calc.", "costoprevcalc");
+  addAmount("Costo prev.", "costoprevman");
+  addAmount("Valore", "importoval");
+  addAmount("Importo prev.", "impprevcalc");
+  const margin = toEconomicsNumber(row.percmargine);
+  if (margin !== 0) parts.push(`Margine ${margin}%`);
+  return parts.length > 0 ? parts.join(" · ") : undefined;
+}
+
+function summarizeWbsEconomics(row: AnyRecord): string {
+  const parts: string[] = [
+    `Importo ${formatEuroValue(toEconomicsNumber(row.importo))}`,
+    `Costo eff. ${formatEuroValue(toEconomicsNumber(row.costoeffettivo))}`,
+    `Costo ord. ${formatEuroValue(toEconomicsNumber(row.costoordinato))}`,
+  ];
+  const extras: Array<[string, string]> = [
+    ["Costo prev. calc.", "costoprevcalc"],
+    ["Costo prev.", "costoprevman"],
+    ["Valore", "importoval"],
+    ["Importo prev.", "impprevcalc"],
+  ];
+  for (const [label, key] of extras) {
+    const value = toEconomicsNumber(row[key]);
+    if (value !== 0) parts.push(`${label} ${formatEuroValue(value)}`);
+  }
+  const margin = toEconomicsNumber(row.percmargine);
+  if (margin !== 0) parts.push(`Margine ${margin}%`);
+  return parts.join(" · ");
+}
+
+function mainEconomicsAmount(row: AnyRecord): string | undefined {
+  const keys = ["importo", "importoval", "impprevcalc", "costoeffettivo", "costoordinato", "costoprevcalc", "costoprevman"];
+  for (const key of keys) {
+    const value = toEconomicsNumber(row[key]);
+    if (value !== 0) return formatEuroValue(value);
+  }
+  return undefined;
+}
+
+function sumEconomics(rows: AnyRecord[]): AnyRecord {
+  const keys = ["costoprevman", "costoprevcalc", "costoeffettivo", "costoordinato", "importo", "importoval", "impprevcalc"];
+  const totals: AnyRecord = {};
+  for (const key of keys) {
+    totals[key] = rows.reduce((sum, row) => sum + toEconomicsNumber(row[key]), 0);
+  }
+  return totals;
+}
+
 export function buildNodeDetails(node: ExplorerTreeNode): ExplorerDetailField[] {
   const existing = uniqueDetails(node.details ?? []);
   if (existing.length > 0) return existing;
@@ -248,6 +320,17 @@ export function buildNodeDetails(node: ExplorerTreeNode): ExplorerDetailField[] 
   const templates = DETAIL_FIELD_TEMPLATES[node.resourceType] ?? [];
   for (const template of templates) {
     pushField(fields, template.label, firstText(data, template.paths), template.mono);
+  }
+
+  if (node.resourceType === "progetti" && Array.isArray(data.nodi) && data.nodi.length > 0) {
+    const nodi = data.nodi.filter(isRecord);
+    const totals = sumEconomics(nodi);
+    pushField(fields, "Nodi WBS", String(nodi.length), true);
+    pushField(fields, "WBS - Importo (totale)", formatEuroValue(toEconomicsNumber(totals.importo)), true);
+    pushField(fields, "WBS - Costo effettivo (totale)", formatEuroValue(toEconomicsNumber(totals.costoeffettivo)), true);
+    pushField(fields, "WBS - Costo ordinato (totale)", formatEuroValue(toEconomicsNumber(totals.costoordinato)), true);
+    pushField(fields, "WBS - Costo previsto calcolato (totale)", formatEuroValue(toEconomicsNumber(totals.costoprevcalc)), true);
+    pushField(fields, "WBS - Costo previsto manuale (totale)", formatEuroValue(toEconomicsNumber(totals.costoprevman)), true);
   }
 
   const nestedCount = node.children?.length ?? 0;
@@ -410,10 +493,18 @@ export function groupDocumentsByClass(rows: Record<string, unknown>[], parentId:
 function buildRootNode(resourceType: ExplorerResource, row: AnyRecord, index: number): ExplorerTreeNode | null {
   const code = getResourceCode(resourceType, row) ?? fallbackId(resourceType, index);
   const label = getResourceLabel(resourceType, row, code);
-  const sublabel = getResourceSublabel(resourceType, row, code);
+  let sublabel = getResourceSublabel(resourceType, row, code);
   const badge = getResourceBadge(resourceType, row);
   const badgeVariant = getResourceBadgeVariant(badge);
   const children = buildNestedChildren(resourceType, row, `${resourceType}:${code}`);
+  let amount: string | undefined;
+
+  if (resourceType === "progetti" && Array.isArray(row.nodi) && row.nodi.length > 0) {
+    const totals = sumEconomics(row.nodi.filter(isRecord));
+    const economics = summarizeEconomics(totals);
+    if (economics) sublabel = [sublabel, economics].filter(Boolean).join(" · ");
+    amount = mainEconomicsAmount(totals);
+  }
 
   return {
     id: `${resourceType}:${code}`,
@@ -421,6 +512,7 @@ function buildRootNode(resourceType: ExplorerResource, row: AnyRecord, index: nu
     type: children.length > 0 ? "folder" : "item",
     resourceType,
     sublabel,
+    amount,
     badge,
     badgeVariant,
     children: children.length > 0 ? children : undefined,
@@ -454,11 +546,18 @@ function buildNestedChildren(
     if (childNodes.length === 0) continue;
     seenKeys.add(key);
 
+    let amount: string | undefined;
+    if (childResourceType === "progetti" && key.toLowerCase() === "nodi") {
+      const totals = sumEconomics(childNodes.map((child) => (child.data ?? {}) as AnyRecord));
+      amount = mainEconomicsAmount(totals);
+    }
+
     nodes.push({
       id: `${parentId}:${key}`,
       label,
       type: "folder",
       resourceType: childResourceType,
+      amount,
       badge: String(childNodes.length),
       badgeVariant: "info",
       children: childNodes,
@@ -480,11 +579,18 @@ function buildNestedNode(
 ): ExplorerTreeNode {
   const code = getResourceCode(resourceType, row) ?? fallbackId(resourceType, 0);
   const label = getResourceLabel(resourceType, row, code, groupKey);
-  const sublabel = getResourceSublabel(resourceType, row, code, groupKey);
+  let sublabel = getResourceSublabel(resourceType, row, code, groupKey);
   const badge = getResourceBadge(resourceType, row);
   const badgeVariant = getResourceBadgeVariant(badge);
   const children = buildNestedChildren(resourceType, row, id);
   const nodeType: ExplorerNodeType = children.length > 0 ? "folder" : "item";
+  let amount: string | undefined;
+
+  if (resourceType === "progetti" && firstText(row, ["codNodo"])) {
+    const economics = summarizeWbsEconomics(row);
+    sublabel = [economics, sublabel].filter(Boolean).join(" · ");
+    amount = mainEconomicsAmount(row);
+  }
 
   return {
     id,
@@ -492,6 +598,7 @@ function buildNestedNode(
     type: nodeType,
     resourceType,
     sublabel,
+    amount,
     badge,
     badgeVariant,
     children: children.length > 0 ? children : undefined,
@@ -802,6 +909,7 @@ function toText(value: unknown): string | null {
     return value ? "1" : "0";
   }
   if (value instanceof Date) return value.toISOString();
+  if (typeof value === "object") return null;
   return String(value).trim() || null;
 }
 
