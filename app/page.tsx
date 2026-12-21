@@ -20,6 +20,10 @@ import type { DetailField, ExplorerResource, ExplorerStatus, TreeNode } from "@/
 type MainResource = "clienti" | "fornitori" | "articoli" | "ordini" | "progetti";
 type Row = Record<string, unknown>;
 type DataByResource = Partial<Record<MainResource, Row[]>>;
+type OreSummary = {
+  byProg: Record<string, { ore: number; importo: number }>;
+  byNode: Record<string, { ore: number; importo: number }>;
+};
 type PartyNameIndex = {
   clienti: Map<string, string>;
   fornitori: Map<string, string>;
@@ -560,6 +564,21 @@ function nodeToDetails(node: TreeNode, resourceType: ResourceType): DetailField[
   }));
 }
 
+function enrichProjectRowWithOre(row: Row, summary: OreSummary): Row {
+  const code = asText(getByPath(row, "codProg")) ?? "";
+  const prog = summary.byProg[code];
+  const rawNodes = row.nodi;
+  const nodi = Array.isArray(rawNodes)
+    ? rawNodes.map((item) => {
+        if (!item || typeof item !== "object") return item;
+        const node = item as Row;
+        const nodeOre = summary.byNode[`${code}||${asText(node.codNodo) ?? ""}`];
+        return { ...node, oreUomo: nodeOre?.ore ?? 0, costoOre: nodeOre?.importo ?? 0 };
+      })
+    : rawNodes;
+  return { ...row, oreUomo: prog?.ore ?? 0, costoOre: prog?.importo ?? 0, nodi };
+}
+
 async function fetchLocalRows(body: {
   ambiente: string;
   utente: string;
@@ -653,6 +672,7 @@ export default function Home() {
   const [searchContext] = useState<SearchContext>(DEFAULT_CONTEXT);
   const [activeResource, setActiveResource] = useState<MainResource>("clienti");
   const [dataByResource, setDataByResource] = useState<DataByResource>({});
+  const [oreSummary, setOreSummary] = useState<OreSummary>({ byProg: {}, byNode: {} });
   const [treeNodes, setTreeNodes] = useState<TreeNode[]>([]);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [selectedNode, setSelectedNode] = useState<TreeNode | null>(null);
@@ -730,6 +750,29 @@ export default function Home() {
     }
   }, []);
 
+  useEffect(() => {
+    if (activeResource !== "progetti") return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const response = await fetch("/api/wbs/ore/summary", {
+          cache: "no-store",
+          headers: { Accept: "application/json" },
+        });
+        if (!response.ok) return;
+        const payload = (await response.json()) as Partial<OreSummary>;
+        if (!cancelled) {
+          setOreSummary({ byProg: payload.byProg ?? {}, byNode: payload.byNode ?? {} });
+        }
+      } catch {
+        // riepilogo ore non disponibile: i progetti restano senza ore
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeResource]);
+
   const loadResource = useCallback(
     async (resource: MainResource, filters: Record<string, string> = {}) => {
       setIsLoading(true);
@@ -749,6 +792,10 @@ export default function Home() {
           rows.length > 0 || Object.keys(filters).length > 0
             ? rows
             : (dataByResource[resource] ?? []);
+        const rowsForTree =
+          resource === "progetti"
+            ? effectiveRows.map((row) => enrichProjectRowWithOre(row, oreSummary))
+            : effectiveRows;
 
         const mappedNodes =
           resource === "clienti" || resource === "fornitori"
@@ -761,7 +808,7 @@ export default function Home() {
                   partyNameByCode,
                   resource
                 )
-              : mapLibNodes(buildExplorerTree(resource, effectiveRows));
+              : mapLibNodes(buildExplorerTree(resource, rowsForTree));
 
         setTreeNodes(mappedNodes);
       } catch (err) {
@@ -771,7 +818,7 @@ export default function Home() {
         setIsLoading(false);
       }
     },
-    [dataByResource, partyNameByCode, searchContext]
+    [dataByResource, partyNameByCode, searchContext, oreSummary]
   );
 
   useEffect(() => {

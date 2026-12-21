@@ -246,6 +246,10 @@ function formatEuroValue(value: number): string {
   }).format(value);
 }
 
+function formatOreValue(value: number): string {
+  return `${new Intl.NumberFormat("it-IT", { maximumFractionDigits: 2 }).format(value)} h`;
+}
+
 function summarizeEconomics(row: AnyRecord): string | undefined {
   const parts: string[] = [];
   const addAmount = (label: string, key: string) => {
@@ -261,6 +265,10 @@ function summarizeEconomics(row: AnyRecord): string | undefined {
   addAmount("Importo prev.", "impprevcalc");
   const margin = toEconomicsNumber(row.percmargine);
   if (margin !== 0) parts.push(`Margine ${margin}%`);
+  const oreUomo = toEconomicsNumber(row.oreUomo);
+  if (oreUomo !== 0) parts.push(`Ore uomo ${formatOreValue(oreUomo)}`);
+  const costoOre = toEconomicsNumber(row.costoOre);
+  if (costoOre !== 0) parts.push(`Costo ore ${formatEuroValue(costoOre)}`);
   return parts.length > 0 ? parts.join(" · ") : undefined;
 }
 
@@ -282,6 +290,10 @@ function summarizeWbsEconomics(row: AnyRecord): string {
   }
   const margin = toEconomicsNumber(row.percmargine);
   if (margin !== 0) parts.push(`Margine ${margin}%`);
+  const oreUomo = toEconomicsNumber(row.oreUomo);
+  if (oreUomo !== 0) parts.push(`Ore uomo ${formatOreValue(oreUomo)}`);
+  const costoOre = toEconomicsNumber(row.costoOre);
+  if (costoOre !== 0) parts.push(`Costo ore ${formatEuroValue(costoOre)}`);
   return parts.join(" · ");
 }
 
@@ -295,7 +307,7 @@ function mainEconomicsAmount(row: AnyRecord): string | undefined {
 }
 
 function sumEconomics(rows: AnyRecord[]): AnyRecord {
-  const keys = ["costoprevman", "costoprevcalc", "costoeffettivo", "costoordinato", "importo", "importoval", "impprevcalc"];
+  const keys = ["costoprevman", "costoprevcalc", "costoeffettivo", "costoordinato", "importo", "importoval", "impprevcalc", "oreUomo", "costoOre"];
   const totals: AnyRecord = {};
   for (const key of keys) {
     totals[key] = rows.reduce((sum, row) => sum + toEconomicsNumber(row[key]), 0);
@@ -322,15 +334,24 @@ export function buildNodeDetails(node: ExplorerTreeNode): ExplorerDetailField[] 
     pushField(fields, template.label, firstText(data, template.paths), template.mono);
   }
 
+  if (node.resourceType === "progetti" && data.oreUomo !== undefined) {
+    pushField(fields, "Ore uomo", formatOreValue(toEconomicsNumber(data.oreUomo)), true);
+    pushField(fields, "Costo ore", formatEuroValue(toEconomicsNumber(data.costoOre)), true);
+  }
+
   if (node.resourceType === "progetti" && Array.isArray(data.nodi) && data.nodi.length > 0) {
     const nodi = data.nodi.filter(isRecord);
     const totals = sumEconomics(nodi);
+    const oreTotale = nodi.reduce((sum, nodo) => sum + toEconomicsNumber(nodo.oreUomo), 0);
+    const costoOreTotale = nodi.reduce((sum, nodo) => sum + toEconomicsNumber(nodo.costoOre), 0);
     pushField(fields, "Nodi WBS", String(nodi.length), true);
     pushField(fields, "WBS - Importo (totale)", formatEuroValue(toEconomicsNumber(totals.importo)), true);
     pushField(fields, "WBS - Costo effettivo (totale)", formatEuroValue(toEconomicsNumber(totals.costoeffettivo)), true);
     pushField(fields, "WBS - Costo ordinato (totale)", formatEuroValue(toEconomicsNumber(totals.costoordinato)), true);
     pushField(fields, "WBS - Costo previsto calcolato (totale)", formatEuroValue(toEconomicsNumber(totals.costoprevcalc)), true);
     pushField(fields, "WBS - Costo previsto manuale (totale)", formatEuroValue(toEconomicsNumber(totals.costoprevman)), true);
+    pushField(fields, "WBS - Ore uomo (totale)", formatOreValue(oreTotale), true);
+    pushField(fields, "WBS - Costo ore (totale)", formatEuroValue(costoOreTotale), true);
   }
 
   const nestedCount = node.children?.length ?? 0;
@@ -547,9 +568,16 @@ function buildNestedChildren(
     seenKeys.add(key);
 
     let amount: string | undefined;
+    let oreUomoTotale = 0;
+    let costoOreTotale = 0;
     if (childResourceType === "progetti" && key.toLowerCase() === "nodi") {
       const totals = sumEconomics(childNodes.map((child) => (child.data ?? {}) as AnyRecord));
       amount = mainEconomicsAmount(totals);
+      for (const child of childNodes) {
+        const childData = (child.data ?? {}) as AnyRecord;
+        oreUomoTotale += toEconomicsNumber(childData.oreUomo);
+        costoOreTotale += toEconomicsNumber(childData.costoOre);
+      }
     }
 
     nodes.push({
@@ -564,6 +592,9 @@ function buildNestedChildren(
       data: {
         group: key,
         count: childNodes.length,
+        ...(childResourceType === "progetti" && key.toLowerCase() === "nodi"
+          ? { oreUomo: oreUomoTotale, costoOre: costoOreTotale }
+          : {}),
       },
     });
   }
@@ -966,6 +997,7 @@ function collectExtraDetailPairs(
 
   for (const [key, value] of Object.entries(data)) {
     if (usedPaths.has(key)) continue;
+    if (key === "oreUomo" || key === "costoOre") continue;
     if (value === null || value === undefined) continue;
     if (Array.isArray(value)) continue;
     if (isRecord(value)) continue;

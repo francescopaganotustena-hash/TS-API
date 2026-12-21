@@ -196,3 +196,8 @@ Dopo la segnalazione "nel gestionale non vedo le ore caricate": il consuntivo WB
 ### Correzione (2026-12-21) — fuso orario di PD44_DATAREG
 
 La finestra Alyante **Interrogazione versamento tempi** filtra per `Data registrazione vers.` (`PD44_DATAREG`). I versamenti creati dal portale erano salvati con data UTC (21/12/2026 00:00 → 20/12/2026 23:00) perché node-mssql/tedious converte i `Date` JavaScript in UTC: la query per il 21/12/2026 non trovava righe. Corretto il driver con `useUTC: false` e riallineati i test (#44/#45 → `2026-12-21 00:00:00`). Verificato: filtro 21/12/2026 → 2 righe, 3 ore.
+### Correzione (2026-12-21) — ore nell'Explorer e progetti senza struttura WBS
+
+- Aggiunto il riepilogo ore per progetto/nodo nell'Explorer (`GET /api/wbs/ore/summary`): sottoetichetta "Ore uomo … · Costo ore …" su progetto, nodo e gruppo "Sottofasi (WBS)"; dettaglio con Ore uomo / Costo ore e totali WBS.
+- I progetti senza struttura WBS (PD0G/PD0H) — es. `312-17` con il solo nodo `PROGETTO` — non hanno attività di progetto né legami: il form ora usa le attività generiche `PD66_ATTIVITAGEN` (AG1–AG4/ING), così il caricamento resta possibile (era già stato usato per le ore di 312-17). Per i progetti con struttura restano solo le coppie nodo/attività dei legami WBS.
+- Riallineate +1 h le date dei versamenti caricati dal portale prima del fix `useUTC` (ID 39–43).

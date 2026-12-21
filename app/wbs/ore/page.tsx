@@ -180,22 +180,36 @@ export default function WbsOrePage() {
     };
   }, [paramReady, codProg, loadHours]);
 
+  // I nodi proponibili: per i progetti con struttura WBS solo quelli che hanno attività collegate
+  const nodeOptions = useMemo<CodeLabel[]>(() => {
+    if (!oreData) return [];
+    if (!oreData.wbsLinked) return oreData.nodi;
+    return oreData.nodi.filter((item) => (oreData.attivitaPerNodo?.[item.cod]?.length ?? 0) > 0);
+  }, [oreData]);
+
   // Valori di default del form quando arrivano i dati
   useEffect(() => {
     if (!oreData) return;
     setDipendente((prev) => prev || oreData.dipendenti.find((item) => item.codDip.length > 0)?.codDip || "");
     setNodo((prev) => {
       if (prev) return prev;
-      const withActivities = oreData.nodi.find((item) => (oreData.attivitaPerNodo?.[item.cod]?.length ?? 0) > 0);
-      return withActivities?.cod || oreData.nodi[0]?.cod || "";
+      return nodeOptions[0]?.cod || oreData.nodi[0]?.cod || "";
     });
     setCostoOrario((prev) => (prev === "" ? String(oreData.defaults?.costoOrario ?? 10) : prev));
-  }, [oreData]);
+  }, [oreData, nodeOptions]);
 
   const nodeActivities = useMemo<CodeLabel[]>(() => {
     if (!oreData) return [];
     if (oreData.wbsLinked) return oreData.attivitaPerNodo?.[nodo] ?? [];
-    return oreData.attivita ?? [];
+    // Progetti senza struttura WBS (PD0G/PD0H): si usano le attività di progetto o le attività generiche (PD66)
+    const combined: CodeLabel[] = [];
+    const seen = new Set<string>();
+    for (const item of [...(oreData.attivita ?? []), ...(oreData.attivitaGeneriche ?? [])]) {
+      if (seen.has(item.cod)) continue;
+      seen.add(item.cod);
+      combined.push(item);
+    }
+    return combined;
   }, [oreData, nodo]);
 
   // L'attività deve essere una di quelle collegate al nodo scelto nel piano WBS del gestionale
@@ -380,7 +394,7 @@ export default function WbsOrePage() {
                       required
                     >
                       <option value="">— seleziona nodo —</option>
-                      {oreData.nodi.map((item) => (
+                      {nodeOptions.map((item) => (
                         <option key={item.cod} value={item.cod}>
                           {item.cod} — {item.descr}
                         </option>

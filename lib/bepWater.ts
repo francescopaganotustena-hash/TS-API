@@ -426,6 +426,52 @@ export async function listVersamenti(codProg: string): Promise<BepVersamento[]> 
   });
 }
 
+export interface BepOreSummaryEntry {
+  ore: number;
+  importo: number;
+}
+
+export interface BepOreSummary {
+  byProg: Record<string, BepOreSummaryEntry>;
+  byNode: Record<string, BepOreSummaryEntry>;
+}
+
+/** Ore e importo complessivi per progetto e per progetto+nodo (chiave `${codProg}||${codNodo}`). */
+export async function getOreSummary(): Promise<BepOreSummary> {
+  const connection = await getBepPool();
+  const request = connection.request();
+  request.input("ditta", mssql.Decimal(5), BEP_DITTA);
+  const result = await request.query(`
+    SELECT
+      ISNULL(RTRIM(PD44_CODPROG_PD14), '') AS codProg,
+      ISNULL(RTRIM(PD44_CODNODO_PD0C), '') AS codNodo,
+      SUM(ISNULL(PD44_OREORD,0) + ISNULL(PD44_MINORD,0)/60.0 + ISNULL(PD44_SECORD,0)/3600.0
+        + ISNULL(PD44_ORESTRAORD,0) + ISNULL(PD44_MINSTRAORD,0)/60.0 + ISNULL(PD44_SECSTRAORD,0)/3600.0) AS ore,
+      SUM(ISNULL(PD44_IMPDQR,0)) AS importo
+    FROM dbo.PD44_VERSORE
+    WHERE PD44_DITTA_CG18 = @ditta
+    GROUP BY RTRIM(PD44_CODPROG_PD14), RTRIM(PD44_CODNODO_PD0C)
+  `);
+  const byProg: Record<string, BepOreSummaryEntry> = {};
+  const byNode: Record<string, BepOreSummaryEntry> = {};
+  for (const raw of result.recordset as Record<string, unknown>[]) {
+    const codProg = asText(raw.codProg);
+    const codNodo = asText(raw.codNodo);
+    const ore = asNumber(raw.ore);
+    const importo = asNumber(raw.importo);
+    if (!codProg) continue;
+    const prog = byProg[codProg] ?? { ore: 0, importo: 0 };
+    prog.ore = Math.round((prog.ore + ore) * 100) / 100;
+    prog.importo = Math.round((prog.importo + importo) * 100) / 100;
+    byProg[codProg] = prog;
+    byNode[`${codProg}||${codNodo}`] = {
+      ore: Math.round(ore * 100) / 100,
+      importo: Math.round(importo * 100) / 100,
+    };
+  }
+  return { byProg, byNode };
+}
+
 function requireText(value: unknown, message: string): string {
   const text = typeof value === "string" ? value.trim() : "";
   if (!text) throw new BepValidationError(0, message);
