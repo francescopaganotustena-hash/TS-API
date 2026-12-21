@@ -92,6 +92,7 @@ Backlog storico completo nel [vecchio handover archiviato](docs/archive/DEVELOPM
 - Anagrafica estesa clienti/fornitori (`Anagrafica`) — da fare.
 - Relazione cliente-fornitore-articolo (`ClienteFornitoreArticoloMG`) — da fare.
 - Workflow documento approve/decline e ricalcolo giacenze: operazioni write, richiedono feature flag, conferma e audit — da fare.
+- **Ore uomo per progetto (aperto):** il Web API Alyante non espone il versamento tempi; l'analisi del DB `BEPWATER` (`192.168.178.74`) ha individuato `PD44_VERSORE`, i modelli `PD4A–PD4D` e le SP `SPVC_TEST_VERSAMENTI` / `SPVC_UPD_VERSAMENTI` (solo 6 righe test, progetto `TEST/00`). Strategia e dettagli in [docs/STRATEGIA_ORE_PROGETTI.md](docs/STRATEGIA_ORE_PROGETTI.md); implementazione non ancora avviata.
 - Hardening con test automatici (`S1-T3`) — da fare.
 
 ## 9) Mappa dei documenti
@@ -102,6 +103,7 @@ Backlog storico completo nel [vecchio handover archiviato](docs/archive/DEVELOPM
 | [DEVELOPMENT_STATE.md](DEVELOPMENT_STATE.md) | Questo documento: stato tecnico corrente | Attuale |
 | [soluzione.md](soluzione.md) | Post-mortem ultimo fix stabilità documenti | Attuale |
 | [docs/AMBIENTE_UNICO_RIFERIMENTO.md](docs/AMBIENTE_UNICO_RIFERIMENTO.md) | Riferimento ambiente, variabili e API | Attuale |
+| [docs/STRATEGIA_ORE_PROGETTI.md](docs/STRATEGIA_ORE_PROGETTI.md) | Analisi DB BEPWATER e strategia caricamento ore WBS per dipendente/risorsa | Attuale (analisi) |
 | [docs/api-specs-summary.md](docs/api-specs-summary.md) | Sintesi catalogo API Alyante | Riferimento |
 | [docs/PROJECT_HISTORY_COMPLETE.md](docs/PROJECT_HISTORY_COMPLETE.md) | Storia cronologica | Storico (agg. 30/03/2026) |
 | [docs/activity-log.md](docs/activity-log.md) | Log attività | Storico (agg. 30/03/2026) |
