@@ -36,7 +36,10 @@ function buildConfig(): mssql.config {
     password,
     requestTimeout: 120000,
     connectionTimeout: 20000,
-    options: { encrypt: false, trustServerCertificate: true },
+    // useUTC: false — le date del gestionale (PD44_DATAREG) sono date locali "pure":
+    // senza questa opzione node-mssql/tedious le converte in UTC (21/12 00:00 → 20/12 23:00),
+    // e la "Interrogazione versamento tempi" per il 21/12 non trovava i versamenti.
+    options: { encrypt: false, trustServerCertificate: true, useUTC: false },
     pool: { max: 4, idleTimeoutMillis: 10000 },
   };
 }
