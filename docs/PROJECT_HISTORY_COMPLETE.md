@@ -1,8 +1,11 @@
 # TS-API - Storia Completa Sviluppo (Dettagliata)
 
-Ultimo aggiornamento: 2026-03-28  
+Ultimo aggiornamento: 2026-03-30  
 Workspace: `<PROJECT_ROOT>`  
 Repository attivo: `https://github.com/francescopaganotustena-hash/TS-API`
+
+> **Documento storico-cronologico.** Descrive l'evoluzione fino al commit `df16416` (2026-03-30).
+> Per lo stato operativo corrente vedi [DEVELOPMENT_STATE.md](../DEVELOPMENT_STATE.md) e la guida [README.md](../README.md).
 
 ## 1) Obiettivo Progetto
 
@@ -226,6 +229,22 @@ Fix:
 - limite massimo aumentato
 - errore esplicito se si raggiunge il cap con ultima pagina piena
 
+### 5.5 Documenti vuoti o intermittenti dopo riavvio del servizio (30 marzo 2026)
+
+Sintomo:
+
+- sotto clienti/fornitori le cartelle documento (fatture, ordini, DDT, altri) risultavano vuote o intermittenti dopo il riavvio, anche con cache SQL già sincronizzata (più evidente con clienti con molti documenti).
+
+Causa:
+
+- flusso UI fragile: caricamento ordini con pagine piccole e filtro frontend, fallback non raggiungibili in caso di errori, cache `allOrdersCacheRef` che memorizzava array vuoti (truthy in JavaScript).
+- query ordini paginata che non esponeva sempre le colonne owner (`cli_for_fatt`, `cli_for_dest`).
+
+Fix:
+
+- paginazione documenti portata a 500 righe, fallback protetti, correzione cache, esposizione delle colonne owner nella query SQL.
+- dettaglio completo e verifiche: [soluzione.md](../soluzione.md) (commit `00745b7`, `df16416`).
+
 ## 6) Verifiche Eseguite (Ultimo Ciclo)
 
 - `npm run lint` -> OK
@@ -265,9 +284,11 @@ Schema SQL:
 Documentazione:
 
 - `DEVELOPMENT_STATE.md`
+- `soluzione.md`
+- `docs/AMBIENTE_UNICO_RIFERIMENTO.md`
 - `docs/activity-log.md`
 - `docs/api-specs-summary.md`
-- `docs/SQLSERVER_IMPLEMENTATION_READINESS.md`
+- `docs/archive/` (documenti storici: setup iniziale, readiness SQL, vecchio handover)
 
 ## 8) Runbook di Ripartenza (Operativo)
 

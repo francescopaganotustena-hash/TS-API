@@ -2,13 +2,15 @@
 
 Documento unico e autoconsistente per configurare rapidamente nuovi ambienti TS-API (sviluppo, test, staging, produzione), senza dipendenze da altri documenti.
 
+> In questo documento non sono riportate credenziali né host reali: i valori reali vanno in `.env.local` (ignorato da git). Guida operativa: [README.md](../README.md); stato corrente: [DEVELOPMENT_STATE.md](../DEVELOPMENT_STATE.md).
+
 ## 1) Endpoint e credenziali da configurare
 
-Valori operativi attuali:
+Valori da impostare in `.env.local` (segnaposto):
 
-- `GESTIONALE_API_URL=http://miorouter.homeip.net:9080/api/v1`
-- `GESTIONALE_USERNAME=webapiadmin`
-- `GESTIONALE_PASSWORD=default`
+- `GESTIONALE_API_URL=http://<host>:<porta>/api/v1`
+- `GESTIONALE_USERNAME=<username>`
+- `GESTIONALE_PASSWORD=<password>`
 - `GESTIONALE_AUTH_SCOPE=1`
 
 Note:
@@ -19,16 +21,16 @@ Note:
 
 ## 2) Variabili ambiente complete da portare in un nuovo ambiente
 
-Template consigliato:
+Template consigliato (valori di default sicuri: solo sync full manuale):
 
 ```env
 # API Gestionale
 GESTIONALE_API_URL=http://<host>:<porta>/api/v1
-GESTIONALE_USERNAME=<user>
+GESTIONALE_USERNAME=<username>
 GESTIONALE_PASSWORD=<password>
 GESTIONALE_AUTH_SCOPE=1
 
-# Storage locale
+# Storage locale: SQL Server (unico provider supportato)
 SYNC_STORAGE_PROVIDER=sqlserver
 SQLSERVER_CONNECTION_STRING=Server=<server>;Database=<db>;User Id=<user>;Password=<pwd>;TrustServerCertificate=True;Encrypt=False;
 SQLSERVER_SCHEMA=dbo
@@ -36,14 +38,17 @@ SQLSERVER_REQUEST_TIMEOUT_MS=300000
 SQLSERVER_CONNECTION_TIMEOUT_MS=30000
 
 # Sync behavior
-SYNC_INCREMENTAL_ENABLED=true
+SYNC_INCREMENTAL_ENABLED=false
 SYNC_ON_DEMAND_ENABLED=false
 ```
 
-Valori SQL locali attuali:
+Note operative:
 
-- `SQLSERVER_CONNECTION_STRING=Server=localhost;Database=TSApiLocalCache;User Id=tsapi_app;Password=TsApiLocal2026!;TrustServerCertificate=True;Encrypt=False;`
-- `SQLSERVER_SCHEMA=dbo`
+- `SYNC_STORAGE_PROVIDER=sqlserver` è l'unico valore supportato: il valore `json` non è più accettato e produce errore.
+- Abilitare `SYNC_INCREMENTAL_ENABLED=true` solo dopo una sync completa di baseline.
+- Abilitare `SYNC_ON_DEMAND_ENABLED=true` solo dopo baseline valida e verifica dei TTL (vedi paragrafo 3.4).
+- Tuning opzionale on-demand: `SYNC_ON_DEMAND_ATTACH_WAIT_MS=3000`, `SYNC_ON_DEMAND_PAGE_SIZE=100`, `SYNC_ON_DEMAND_MAX_PAGES=1000`, `SYNC_ON_DEMAND_LOCK_TTL_MS=30000`.
+- Valori SQL locali attuali: solo in `.env.local` (database cache locale `TSApiLocalCache`, schema `dbo`, utenza applicativa dedicata).
 
 ## 3) Parametri API usati dall'app
 
@@ -55,18 +60,30 @@ Valori SQL locali attuali:
 
 ### 3.2 Paginazione e filtri
 
-- `pageNumber` (default: `0`)
+- `pageNumber` (default: `0`, **zero-based**)
 - `pageSize` (default tipico: `100`)
 - `filters` (mappa `chiave -> valore`)
 - `extendedMode` (`true/false`)
 
 ### 3.3 Parametri sincronizzazione
 
-- `syncMode`: `"full"` oppure `"incremental"`
-- `overlapHours`: intero `1..168`
-- `scope.type`: `"full"` oppure `"resource"`
+- `syncMode`: `"full"` oppure `"incremental"` (default `"full"`)
+- `overlapHours`: intero `1..168` (default `24`)
+- `scope.type`: `"full"` oppure `"resource"` (default `"full"`)
 - `scope.resource` (se `scope.type=resource`): `clienti|fornitori|articoli|ordini|righeOrdine`
-- `scope.trigger`: `"manual"` oppure `"read-through"`
+- `scope.trigger`: `"manual"` oppure `"read-through"` (default `"manual"`)
+- `pageSize`: default `100` (min `25`, max `1000`)
+- `maxPages`: default `1000` (min `1`, max `5000`)
+
+### 3.4 Sync on-demand (read-through)
+
+Con `SYNC_ON_DEMAND_ENABLED=true`, una `GET /api/local/[resource]` può avviare/attendere una sync della risorsa quando la cache è stale. TTL per risorsa:
+
+- `clienti`, `fornitori`: 24 ore
+- `articoli`: 6 ore
+- `ordini`, `righeOrdine`: 15 minuti
+
+Con il flag a `false` (default) le GET locali servono solo la cache.
 
 ## 4) Endpoint locali principali
 
@@ -80,19 +97,17 @@ Valori SQL locali attuali:
 - `POST /api/sync/cancel`
 - `GET /api/sync/status/{jobId}`
 - `GET /api/sync/history`
+- `GET/POST /api/dati` (accesso diretto/legacy al gestionale)
 
 ## 5) Bootstrap nuovo ambiente (procedura corta)
 
-1. Creare un file di variabili ambiente con il template del paragrafo 2.
-2. Impostare endpoint/credenziali del nuovo gestionale.
-3. Impostare connessione SQL Server del nuovo ambiente.
-4. Avviare app (`npm run dev` oppure `npm run build && npm run start`).
-5. Eseguire una sync baseline:
-   - `scope.type=full`
-   - `syncMode=full`
-6. Eseguire test differenziale:
+1. Creare il database cache (default `TSApiLocalCache`) ed eseguire `sql/sqlserver/001_init.sql`.
+2. Creare `.env.local` dal template del paragrafo 2 con endpoint/credenziali del nuovo gestionale e connessione SQL Server.
+3. Avviare l'app (`tools/server-control/start-server.cmd` oppure `npm run dev` / `npm run build && npm run start`).
+4. Eseguire una sync baseline (`scope.type=full`, `syncMode=full`).
+5. Eseguire test differenziale:
    - `scope.type=resource` su `clienti`/`fornitori`
-   - poi `scope.type=full`, `syncMode=incremental`
+   - poi `scope.type=full`, `syncMode=incremental` (solo con `SYNC_INCREMENTAL_ENABLED=true`)
 
 ## 6) Esempi chiamate (riutilizzabili)
 
@@ -150,8 +165,10 @@ Content-Type: application/json
 
 - Primo avvio ambiente nuovo: sempre full sync.
 - In produzione: abilitare `SYNC_INCREMENTAL_ENABLED=true` solo dopo baseline valida.
+- Abilitare `SYNC_ON_DEMAND_ENABLED=true` solo dopo baseline valida e verifica dei TTL.
+- Un solo job di sync attivo alla volta; un job rimasto attivo oltre 10 minuti viene marcato interrotto all'avvio successivo.
 - Per problemi operativi:
-  - impostare temporaneamente `SYNC_INCREMENTAL_ENABLED=false`
+  - impostare temporaneamente `SYNC_INCREMENTAL_ENABLED=false` (e `SYNC_ON_DEMAND_ENABLED=false` se attivo)
   - rilanciare una full sync.
 
 ## 8) Checklist validazione finale ambiente

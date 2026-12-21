@@ -1,5 +1,9 @@
 # SQL Server Readiness (Step 0)
 
+> **DOCUMENTO STORICO — NON OPERATIVO.**
+> Piano preparatorio (Step 0) antecedente all'implementazione SQL Server, che è stata completata il 2026-03-28.
+> Stato corrente: [DEVELOPMENT_STATE.md](../../DEVELOPMENT_STATE.md); guida operativa: [README.md](../../README.md).
+
 Ultimo aggiornamento: 2026-03-28
 
 ## Obiettivo
@@ -43,4 +47,3 @@ Preparare il progetto alla migrazione da storage JSON locale a database SQL Serv
 - Mapping campi eterogenei dal gestionale (serve normalizzazione)
 - Volume ordini/righe: necessari indici e paginazione SQL robusta
 - Gestione lock job sync concorrenti (usare transazione + stato job)
-

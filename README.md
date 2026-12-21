@@ -1,63 +1,40 @@
-# TS-API Portal - Quickstart Operativo
+# TS-API Portal - Guida operativa
 
 Portale locale per esplorare dati Alyante (`clienti`, `fornitori`, `articoli`, `ordini`, `righeOrdine`) con cache SQL Server e sincronizzazione controllata.
+
+- Questo README è la **guida operativa** (configurazione, avvio, uso quotidiano, API, troubleshooting).
+- Lo **stato tecnico corrente** è in [DEVELOPMENT_STATE.md](DEVELOPMENT_STATE.md).
+- La mappa completa dei documenti (attuali, storici, proposte) è in fondo a questo file.
 
 ## Prerequisiti
 
 - Node.js 20+
 - SQL Server locale attivo
-- File `.env.local` configurato
+- File `.env.local` configurato (non tracciato da git)
+- Database cache con schema applicato (una tantum): creare il database (default `TSApiLocalCache`) ed eseguire [sql/sqlserver/001_init.sql](sql/sqlserver/001_init.sql)
 
-Variabili tipiche:
+## Configurazione ambiente
 
-- `GESTIONALE_API_URL`
-- `GESTIONALE_USERNAME`
-- `GESTIONALE_PASSWORD`
-- `GESTIONALE_AUTH_SCOPE`
-- `SYNC_INCREMENTAL_ENABLED=false`
-- `SYNC_ON_DEMAND_ENABLED=false`
-- `SYNC_STORAGE_PROVIDER=sqlserver`
-- `SQLSERVER_CONNECTION_STRING`
-- `SQLSERVER_SCHEMA=dbo`
+Copiare `.env.example` in `.env.local` e sostituire i segnaposto con i valori reali. Non inserire credenziali in file tracciati da git.
 
-### Sync incrementale
+Variabili principali:
 
-La sincronizzazione incrementale e disattivata di default. Se `SYNC_INCREMENTAL_ENABLED=true`, la UI puo proporre la modalita incrementale e il backend prova a usare un delta basato sull'ultima sync riuscita.
+- `GESTIONALE_API_URL`, `GESTIONALE_USERNAME`, `GESTIONALE_PASSWORD`, `GESTIONALE_AUTH_SCOPE`
+- `SYNC_STORAGE_PROVIDER=sqlserver` — unico provider supportato (il vecchio valore `json` non è più accettato: il backend risponde con errore)
+- `SQLSERVER_CONNECTION_STRING`, `SQLSERVER_SCHEMA=dbo`
+- `SQLSERVER_REQUEST_TIMEOUT_MS`, `SQLSERVER_CONNECTION_TIMEOUT_MS`
+- `SYNC_INCREMENTAL_ENABLED` (default `false`)
+- `SYNC_ON_DEMAND_ENABLED` (default `false`)
+- tuning opzionale on-demand: `SYNC_ON_DEMAND_ATTACH_WAIT_MS`, `SYNC_ON_DEMAND_PAGE_SIZE`, `SYNC_ON_DEMAND_MAX_PAGES`, `SYNC_ON_DEMAND_LOCK_TTL_MS` (valori di default in [.env.example](.env.example))
 
-Rollback immediato:
+## Avvio e arresto
 
-1. Imposta `SYNC_INCREMENTAL_ENABLED=false`.
-2. Avvia una sync completa manuale.
-3. Se necessario, forza `syncMode=full` nella richiesta `POST /api/sync/start`.
+### Script di controllo (consigliati su Windows)
 
-Comportamento atteso dopo rollback:
+- `tools\server-control\start-server.cmd` — avvia `npm run dev` in background sulla porta 3000; se il portale risponde già, non fa nulla.
+- `tools\server-control\stop-server.cmd` — ferma solo i processi Node avviati da questo progetto.
 
-- il backend ignora le richieste incremental e torna al flusso completo;
-- i job in corso non cambiano modalita a meta esecuzione;
-- alla sync successiva i dati vengono riallineati con una full sync.
-
-### Scope-based sync MVP
-
-La UI supporta anche un primo MVP di sync per scope:
-
-- `scope=full` per la sync completa
-- `scope=resource` per una singola risorsa
-
-Il comportamento on-demand e preparato lato UI, ma resta disabilitato di default con `SYNC_ON_DEMAND_ENABLED=false`.
-
-Rollback immediato:
-
-1. Imposta `SYNC_ON_DEMAND_ENABLED=false`.
-2. Continua a usare `scope=full` per le sync manuali.
-3. Se serve, disabilita anche `SYNC_INCREMENTAL_ENABLED` per tornare al solo flusso completo.
-
-Comportamento atteso dopo rollback:
-
-- la UI resta compatibile con il selettore scope, ma le chiamate on-demand non vengono attivate;
-- il flusso operativo torna alla sync completa manuale;
-- eventuali marker on-demand esposti in futuro dall'API locale vengono semplicemente ignorati se non presenti.
-
-## Avvio rapido
+### Comandi manuali
 
 ```powershell
 cd <PROJECT_ROOT>
@@ -66,14 +43,37 @@ npm run build
 npm run start
 ```
 
-Apri: `http://localhost:3000`
+Sviluppo:
+
+```powershell
+npm run dev
+npm run dev:clean -- -p 3000   # pulisce .next e avvia in dev
+```
+
+Aprire `http://localhost:3000`.
 
 ## Uso quotidiano
 
-1. Avvia applicazione.
-2. Vai alla pagina Sync e lancia la sincronizzazione.
-3. Attendi completamento job.
-4. Torna all’Explorer e naviga l’albero.
+1. Avvia l'applicazione.
+2. Vai alla pagina Sync e lancia una sincronizzazione completa (prima volta: `scope.type=full`, `syncMode=full`).
+3. Attendi il completamento del job.
+4. Torna all'Explorer e naviga l'albero.
+
+## Sync: modalità e rollback
+
+- **Full manuale (default):** unica modalità attiva se i flag non sono impostati.
+- **Incrementale:** con `SYNC_INCREMENTAL_ENABLED=true` il backend usa un delta basato sull'ultima sync riuscita; se il flag è `false` la richiesta incremental viene eseguita come full con un warning.
+- **Scope:** `scope.type=full` oppure `scope.type=resource` con `scope.resource` tra `clienti|fornitori|articoli|ordini|righeOrdine`; `scope.trigger` = `manual|read-through`.
+- **On-demand (read-through):** con `SYNC_ON_DEMAND_ENABLED=true` le `GET /api/local/[resource]` possono avviare/attendere una sync di risorsa quando la cache è stale (TTL: clienti/fornitori 24h, articoli 6h, ordini/righeOrdine 15min). Disattivato di default.
+- **Limiti:** `pageSize` sync default 100 (min 25, max 1000); `maxPages` default 1000 (max 5000); `overlapHours` default 24 (1..168). Un solo job attivo alla volta; i job rimasti attivi oltre 10 minuti vengono marcati interrotti all'avvio successivo.
+- **Rollback incrementale:**
+  1. Imposta `SYNC_INCREMENTAL_ENABLED=false`.
+  2. Avvia una sync completa manuale (o forza `syncMode=full` in `POST /api/sync/start`).
+  Comportamento atteso: il backend ignora le richieste incremental; i job in corso non cambiano modalità; la sync successiva riallinea tutto con una full.
+- **Rollback on-demand:**
+  1. Imposta `SYNC_ON_DEMAND_ENABLED=false`.
+  2. Continua a usare `scope=full` per le sync manuali.
+  Comportamento atteso: le GET locali servono solo la cache senza avviare sync automatiche.
 
 ## API locali utili
 
@@ -81,10 +81,15 @@ Apri: `http://localhost:3000`
 - `GET /api/local/fornitori?...`
 - `GET /api/local/articoli?...`
 - `GET /api/local/ordini?...`
+- `GET /api/local/righeOrdine?...`
 - `GET /api/local/meta`
 - `POST /api/sync/start`
+- `POST /api/sync/cancel`
 - `GET /api/sync/status/{jobId}`
 - `GET /api/sync/history`
+- `GET/POST /api/dati` (accesso diretto/legacy al gestionale)
+
+Dettagli su parametri e payload: [docs/AMBIENTE_UNICO_RIFERIMENTO.md](docs/AMBIENTE_UNICO_RIFERIMENTO.md).
 
 ## Verifiche rapide
 
@@ -94,39 +99,42 @@ Invoke-RestMethod "http://localhost:3000/api/local/clienti?ambiente=1&utente=Tea
 Invoke-RestMethod "http://localhost:3000/api/local/meta"
 ```
 
-## Troubleshooting veloce
+## Troubleshooting
 
-- UI vuota o incoerente:
+- **UI vuota, incoerente o errori cache `.next`:** usa `tools\server-control\stop-server.cmd`, poi:
+
 ```powershell
-Get-Process node -ErrorAction SilentlyContinue | Stop-Process -Force
-cd <PROJECT_ROOT>
+npm run dev:clean -- -p 3000
+# oppure
+Remove-Item -Recurse -Force .next
 npm run build
 npm run start
 ```
 
-- Sync bloccata:
-  - controlla `/api/sync/history`
-  - rilancia la sync
-  - se appare limite pagine raggiunto, aumenta `maxPages` nella richiesta di sync
+  Non terminare tutti i processi `node` della macchina: lo script di stop ferma solo i processi del progetto.
 
-- Dati articolo senza codice:
-  - verificare `cache_articoli.codice_articolo` in SQL
-  - rilanciare sync completa se necessario
+- **Sync bloccata:** controlla `/api/sync/history`, rilancia la sync; se appare "Limite pagine raggiunto", aumenta `maxPages` nella richiesta.
+- **Dati articolo senza codice:** verifica `cache_articoli.codice_articolo` in SQL e rilancia una sync completa.
+- **Errore "Storage provider non supportato":** imposta `SYNC_STORAGE_PROVIDER=sqlserver`.
 
 ## Checklist rollout / rollback
 
-1. Verifica `SYNC_INCREMENTAL_ENABLED=true` solo in ambiente controllato.
-2. Verifica `SYNC_ON_DEMAND_ENABLED=true` solo quando il backend sara pronto a supportare il scope mirato.
-3. Esegui una sync completa di baseline prima di usare l'incrementale.
-4. Controlla i job e i conteggi dopo il primo delta.
-5. Se qualcosa non torna, disabilita `SYNC_INCREMENTAL_ENABLED` o `SYNC_ON_DEMAND_ENABLED`.
-6. Rilancia una sync completa per riallineare cache e metadati.
+1. Esegui una sync completa di baseline.
+2. Abilita `SYNC_INCREMENTAL_ENABLED=true` solo in ambiente controllato.
+3. Abilita `SYNC_ON_DEMAND_ENABLED=true` solo dopo baseline valida e verifica dei TTL.
+4. Controlla job e conteggi dopo il primo delta.
+5. In caso di anomalie disabilita i flag e rilancia una sync completa.
 
-## Documentazione completa
+## Documentazione
 
-- Stato operativo: `DEVELOPMENT_STATE.md`
-- Riferimento unico ambiente/API: `docs/AMBIENTE_UNICO_RIFERIMENTO.md`
-- Storia completa progetto: `docs/PROJECT_HISTORY_COMPLETE.md`
-- Readiness SQL Server: `docs/SQLSERVER_IMPLEMENTATION_READINESS.md`
-- Specifiche API: `docs/api-specs-summary.md`
-- Log attività iniziale: `docs/activity-log.md`
+| Documento | Contenuto | Stato |
+|---|---|---|
+| [README.md](README.md) | Questa guida operativa | Attuale |
+| [DEVELOPMENT_STATE.md](DEVELOPMENT_STATE.md) | Stato tecnico corrente (handover) | Attuale |
+| [soluzione.md](soluzione.md) | Post-mortem ultimo fix stabilità documenti (30/03/2026) | Attuale |
+| [docs/AMBIENTE_UNICO_RIFERIMENTO.md](docs/AMBIENTE_UNICO_RIFERIMENTO.md) | Riferimento ambiente, variabili e chiamate API | Attuale |
+| [docs/api-specs-summary.md](docs/api-specs-summary.md) | Sintesi del catalogo API Alyante | Riferimento |
+| [docs/PROJECT_HISTORY_COMPLETE.md](docs/PROJECT_HISTORY_COMPLETE.md) | Storia cronologica del progetto | Storico (agg. 30/03/2026) |
+| [docs/activity-log.md](docs/activity-log.md) | Log attività | Storico (agg. 30/03/2026) |
+| [docs/sviluppi futuri.md](docs/sviluppi%20futuri.md) | Proposta "TS-API Nexus" | **Proposta non approvata** |
+| [docs/archive/](docs/archive/) | Documenti superati (setup iniziale, readiness SQL, vecchio handover) | Archivio |

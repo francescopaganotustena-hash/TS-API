@@ -1,9 +1,13 @@
-# Alyante Web API - Specifiche Recuparate
+# Alyante Web API - Specifiche Recuperate
+
+> **Documento di riferimento (sintesi del catalogo API Alyante da `swagger-api.json`).**
+> Non descrive lo stato del portale. Per configurazione e chiamate aggiornate vedi [README.md](../README.md), [DEVELOPMENT_STATE.md](../DEVELOPMENT_STATE.md) e [docs/AMBIENTE_UNICO_RIFERIMENTO.md](AMBIENTE_UNICO_RIFERIMENTO.md). Base URL reale e credenziali sono solo in `.env.local`.
+> Revisione 2026-12-21: aggiornati base URL generico, `pageNumber` zero-based e nota autenticazione.
 
 ## Informazioni Generali
 - **Titolo:** Alyante Web API
 - **Versione:** v1
-- **Base URL:** `http://192.168.178.74:9080`
+- **Base URL:** `http://<host>:<porta>/api/v1` (valore reale in `GESTIONALE_API_URL`, dentro `.env.local`)
 - **Swagger JSON:** `/api/swagger.json`
 
 ## Struttura URL Pattern
@@ -153,7 +157,7 @@ Ogni entità supporta le seguenti operazioni:
 Utilizzato per tutte le ricerche:
 ```json
 {
-  "pageNumber": 1,
+  "pageNumber": 0,
   "pageSize": 20,
   "items": [
     {
@@ -166,6 +170,8 @@ Utilizzato per tutte le ricerche:
   "orderingProperties": ["campoOrdinamento"]
 }
 ```
+
+Nota: `pageNumber` è **zero-based** (la prima pagina è `0`).
 
 ### ValidateDTO
 Risposta dalle operazioni di validazione:
@@ -184,7 +190,7 @@ POST /v1/{ambiente}/ClienteFornitoreMG{._op=search?}
 Content-Type: application/json
 
 {
-  "pageNumber": 1,
+  "pageNumber": 0,
   "pageSize": 20,
   "items": [
     {
@@ -229,22 +235,16 @@ Content-Type: application/json
 
 ## Note Importanti
 
-1. **Autenticazione**: Le API richiedono autenticazione (da configurare)
+1. **Autenticazione**: le API richiedono Basic Auth (`GESTIONALE_USERNAME` / `GESTIONALE_PASSWORD`) e header `Authorization-Scope` (vedi [docs/AMBIENTE_UNICO_RIFERIMENTO.md](AMBIENTE_UNICO_RIFERIMENTO.md))
 2. **Ambiente**: Il parametro `ambiente` è obbligatorio in tutte le chiamate
 3. **Verticale**: Il parametro `verticale` è opzionale per multi-tenancy
 4. **Validazione**: Tutte le entità supportano validazione lato server
 5. **Forza Operazioni**: Il parametro `force` permette di ignorare errori specifici
 
-## Prossimi Passi per il Progetto TS-API
+## Riferimenti operativi
 
-1. **Configurare `.env.local`**:
-   ```env
-   GESTIONALE_API_URL=http://192.168.178.74:9080/api
-   GESTIONALE_API_KEY=<api-key>
-   ```
+Questi appunti sono il punto di partenza storico dell'analisi. Per lo stato e le istruzioni aggiornate:
 
-2. **Scegliere le entità da esporre** nel portale (es. ClienteFornitoreMG, Articolo, Documento)
-
-3. **Personalizzare SearchForm** con i campi specifici dell'entità selezionata
-
-4. **Aggiornare DataTable** con le colonne appropriate per i dati restituiti
+- [README.md](../README.md) — guida operativa
+- [DEVELOPMENT_STATE.md](../DEVELOPMENT_STATE.md) — stato tecnico corrente
+- [docs/AMBIENTE_UNICO_RIFERIMENTO.md](AMBIENTE_UNICO_RIFERIMENTO.md) — variabili, parametri ed esempi di chiamata

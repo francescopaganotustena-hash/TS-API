@@ -6,6 +6,9 @@ type: project
 
 # TS-API Portal - Design Document
 
+> **DOCUMENTO STORICO (design iniziale, 2026-03-27).**
+> Descrive il primo MVP ed è superato dallo stato attuale (sync SQL Server, Explorer ad albero, API locali). La configurazione citata (`GESTIONALE_API_KEY`, struttura minimale) non è quella in uso: oggi si usa Basic Auth con `GESTIONALE_USERNAME`/`GESTIONALE_PASSWORD`. Vedi [README.md](../../../README.md) e [DEVELOPMENT_STATE.md](../../../DEVELOPMENT_STATE.md).
+
 ## Panoramica
 
 **Progetto:** TS-API Portal

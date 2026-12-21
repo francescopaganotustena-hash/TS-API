@@ -24,7 +24,7 @@ Analizzare il progetto TS-API Portal e recuperare le specifiche delle API dal ge
      - `tsconfig.json`
 
 2. **Recupero Specifiche API dal Gestionale**
-   - Connesso a: `http://192.168.178.74:9080`
+   - Connesso a: `http://<host>:<porta>` (host reale non riportato in questo documento)
    - Recuperato Swagger UI da: `/api/swagger/docs/index.html`
    - Scaricato specifiche JSON da: `/api/swagger.json`
    - File salvato localmente: `swagger-api.json`
@@ -50,7 +50,7 @@ Analizzare il progetto TS-API Portal e recuperare le specifiche delle API dal ge
 
 | Elemento | Dettaglio |
 |----------|-----------|
-| API Base URL | `http://192.168.178.74:9080/api` |
+| API Base URL | `http://<host>:<porta>/api` (valore reale in `.env.local`) |
 | Swagger Version | 2.0 |
 | Entità Totali | 60+ |
 | Operazioni per Entità | GetById, Search, Create, Update, Delete, Validate, ValidateProperties |
@@ -80,7 +80,7 @@ Analizzare il progetto TS-API Portal e recuperare le specifiche delle API dal ge
 
 1. **Configurazione Ambiente**
    ```env
-   GESTIONALE_API_URL=http://192.168.178.74:9080/api
+   GESTIONALE_API_URL=http://<host>:<porta>/api
    GESTIONALE_API_KEY=<api-key>
    ```
 
@@ -226,3 +226,23 @@ Analizzare il progetto TS-API Portal e recuperare le specifiche delle API dal ge
 - Validazione finale eseguita:
   - `npm run lint` OK
   - `npm run build` OK (dopo pulizia cache `.next`)
+
+---
+
+## Data: 30 Marzo 2026
+
+### Stabilita documenti dopo riavvio del servizio
+
+- Risolto il problema dei documenti vuoti/intermittenti dopo riavvio del servizio (clienti/fornitori): paginazione documenti a 500 righe, fallback protetti, fix cache `allOrdersCacheRef`, esposizione colonne owner (`cli_for_fatt`, `cli_for_dest`) nella query ordini SQL.
+- Commit: `00745b7`, `df16416`.
+- Dettaglio completo: [soluzione.md](../soluzione.md).
+
+---
+
+## Data: 21 Dicembre 2026
+
+### Bonifica documentale
+
+- README consolidato come guida operativa; `DEVELOPMENT_STATE.md` riscritto come stato tecnico corrente; documenti superati spostati in `docs/archive/`; proposta "TS-API Nexus" marcata come non approvata.
+- Rimosse credenziali e host reali dai file tracciati; corretto `.env.example` (`SYNC_STORAGE_PROVIDER=sqlserver`, flag sync) e aggiornati i riferimenti non più validi.
+- Le credenziali restano nella storia git: la rotazione delle credenziali esposte è a carico del titolare.

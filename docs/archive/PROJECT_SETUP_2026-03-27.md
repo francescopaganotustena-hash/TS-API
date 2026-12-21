@@ -1,5 +1,10 @@
 # TS-API Portal - Project Setup
 
+> **DOCUMENTO STORICO — NON OPERATIVO.**
+> Descrizione del setup iniziale (MVP, 2026-03-27). Struttura, variabili e funzionalità descritte sono state superate.
+> Stato corrente: [DEVELOPMENT_STATE.md](../../DEVELOPMENT_STATE.md); guida operativa: [README.md](../../README.md).
+> In data 2026-12-21 sono state rimosse da questo file le credenziali e gli host reali (sostituiti con segnaposto).
+
 ## Overview
 
 - **Created:** 2026-03-27
@@ -29,7 +34,7 @@ TS-API/
 │   └── DataTable.tsx       # Tabella per visualizzare i risultati
 ├── lib/
 │   └── api.ts              # Client per chiamare le API Alyante
-├── docs/superpowers/specs/
+├── Swagger/superpowers/specs/
 │   └── 2026-03-27-ts-api-portal-design.md  # Design document
 ├── Swagger/                # Swagger UI (statico)
 ├── swagger-api.json        # Specifiche API Alyante
@@ -58,9 +63,9 @@ npm start
 ## Configuration (.env.local) - Configurato
 
 ```env
-GESTIONALE_API_URL=http://miorouter.homeip.net:9080/api/v1
-GESTIONALE_USERNAME=Default
-GESTIONALE_PASSWORD=password
+GESTIONALE_API_URL=http://<host>:<porta>/api/v1
+GESTIONALE_USERNAME=<utente>
+GESTIONALE_PASSWORD=<password>
 ```
 
 ## Funzionalità Implementate

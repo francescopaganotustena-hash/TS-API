@@ -1,8 +1,11 @@
 # TS-API Next Generation - Piano di Sviluppo Futuro
 
+> **PROPOSTA NON APPROVATA — DOCUMENTO NON OPERATIVO.**
+> Documento strategico datato 28/03/2026 che propone "TS-API Nexus" (PostgreSQL, Redis, Hono, BullMQ, monorepo, 18 settimane / 1120 ore stimate). Non è stato approvato ("Documento approvato da: Da definire") e **non descrive lo stato attuale del repository** (Next.js + SQL Server/mssql). Conservato come proposta; per lo stato reale vedi [DEVELOPMENT_STATE.md](../DEVELOPMENT_STATE.md) e [README.md](../README.md).
+
 **Data documento:** 28 Marzo 2026  
 **Versione:** 1.0  
-**Stato:** Piano strategico per evoluzione piattaforma
+**Stato:** Proposta non approvata (non operativa)
 
 ---
 

@@ -1,592 +1,104 @@
-﻿# Stato Sviluppo TS-API (Handover Unico)
+# TS-API - Stato attuale (handover)
 
-Ultimo aggiornamento: 2026-03-28
-Workspace: `<PROJECT_ROOT>`
-Obiettivo progetto: frontend unico per interrogare API Alyante/gestionale su Clienti, Fornitori, Articoli, Ordini con filtri user-friendly e risultati leggibili.
+- **Ultima revisione documentale:** 2026-12-21
+- **Ultimo commit codice:** `df16416` — "Fix document loading stability after service restart" (2026-03-30, branch `main`)
+- **Repository:** `https://github.com/francescopaganotustena-hash/TS-API`
 
-## Documentazione completa di continuita
+Questo è l'**unico documento di stato corrente**. La guida operativa è [README.md](README.md); la cronologia è in [docs/PROJECT_HISTORY_COMPLETE.md](docs/PROJECT_HISTORY_COMPLETE.md) e [docs/activity-log.md](docs/activity-log.md); i documenti superati sono in [docs/archive/](docs/archive/).
 
-Per la storia completa, dettagliata e cronologica del lavoro (decisioni, incidenti, fix, stato attuale e runbook), vedere:
+## 1) Obiettivo
 
-- `docs/PROJECT_HISTORY_COMPLETE.md`
-- `README.md` (quickstart operativo sintetico)
+Portale locale (Next.js 15 App Router + TypeScript + Tailwind CSS + React 19) su `http://localhost:3000` per esplorare dati Alyante/gestionale — clienti, fornitori, articoli, ordini, righe ordine — con cache locale su SQL Server e sincronizzazione controllata.
 
-## 1) Configurazione API corretta (confermata)
+## 2) Architettura del codice
 
-Le chiamate funzionano con questi parametri obbligatori:
+- **Frontend:** [app/page.tsx](app/page.tsx) (Explorer ad albero), [app/sync/page.tsx](app/sync/page.tsx) (pagina Sync), [components/explorer/](components/explorer/) (`TreeExplorer`, `ResourceSidebar`, `DetailPanel`, `SyncPanel`), [components/DataTable.tsx](components/DataTable.tsx), [components/SearchForm.tsx](components/SearchForm.tsx).
+- **Simulatori documento:** [app/fattura-simulata](app/fattura-simulata/page.tsx), [app/ordine-simulato](app/ordine-simulato/page.tsx), [app/ddt-simulato](app/ddt-simulato/page.tsx).
+- **API route handlers:** [app/api/local/[resource]/route.ts](app/api/local/[resource]/route.ts), [app/api/local/meta/route.ts](app/api/local/meta/route.ts), [app/api/sync/start/route.ts](app/api/sync/start/route.ts), [app/api/sync/status/[jobId]/route.ts](app/api/sync/status/[jobId]/route.ts), [app/api/sync/cancel/route.ts](app/api/sync/cancel/route.ts), [app/api/sync/history/route.ts](app/api/sync/history/route.ts), [app/api/dati/route.ts](app/api/dati/route.ts).
+- **Sync engine:** [app/api/_syncEngine.ts](app/api/_syncEngine.ts) (fetch dal gestionale, normalizzazione, full/incremental, scope).
+- **Store:** [app/api/_syncStore.ts](app/api/_syncStore.ts) (facade) e [app/api/_syncStoreSqlServer.ts](app/api/_syncStoreSqlServer.ts) (unica implementazione: SQL Server via driver `mssql`; nessun ORM, nessun provider JSON).
+- **Tipi:** [app/api/_syncTypes.ts](app/api/_syncTypes.ts).
+- **Client gestionale:** [lib/api.ts](lib/api.ts); **albero:** [lib/explorerTree.ts](lib/explorerTree.ts).
+- **Schema DB:** [sql/sqlserver/001_init.sql](sql/sqlserver/001_init.sql).
 
-- Base URL gestionale: `http://miorouter.homeip.net:9080/api/v1`
-- Auth: `Basic Auth`
-  - Username: `webapiadmin`
-  - Password: `default`
-- Header obbligatorio:
-  - `Authorization-Scope: 1`
-- Query param obbligatori sulle risorse business:
-  - `utente=TeamSa`
-  - `azienda=1`
+## 3) Dati e risorse
 
-Esempio funzionante (fornito e confermato):
+Mappatura risorse → entità gestionale (in [lib/api.ts](lib/api.ts)):
 
-`GET /api/v1/1/cliente/2?utente=TeamSa&azienda=1`
+| Risorsa locale | Entità Alyante |
+|---|---|
+| `clienti` | `cliente` |
+| `fornitori` | `fornitore` |
+| `articoli` | `Articolo` |
+| `ordini` | `Documento` |
+| `righeOrdine` | `RigaDocumento` |
 
-Variabili in `.env.local`:
+Tabelle SQL (schema `dbo`): `sync_jobs`, `sync_meta`, `sync_resource_meta`, `cache_clienti`, `cache_fornitori`, `cache_articoli`, `cache_ordini`, `cache_righe_ordine`.
 
-- `GESTIONALE_API_URL=http://miorouter.homeip.net:9080/api/v1`
-- `GESTIONALE_USERNAME=webapiadmin`
-- `GESTIONALE_PASSWORD=default`
-- `GESTIONALE_AUTH_SCOPE=1`
+## 4) Regole e comportamenti confermati nel codice (verifica 2026-12-21)
 
-## 2) Risorse mappate nel portale
+### Ricerca e paginazione gestionale
 
-Mappatura `resourceType -> entity` attuale:
+- `pageNumber` **zero-based**; `pageSize` minima lato UI **100** (`MIN_PAGE_SIZE = 100` in [lib/api.ts](lib/api.ts)) con raccolta interna a batch da **50** (`REMOTE_SAFE_PAGE_SIZE = 50`).
+- Ricerca estesa con fallback locale su errori `400`/`500` o lista vuota anomala; normalizzazione descrizioni articoli e nomi clienti/fornitori.
+- `totalCount` remoto non affidabile in alcune risposte: non usarlo come fonte unica.
 
-- `clienti -> cliente`
-- `fornitori -> fornitore`
-- `articoli -> Articolo`
-- `ordini -> Documento`
+### Sync
 
-UI risorse: Clienti, Fornitori, Articoli, Ordini.
+- Modalità: `full` di default; `incremental` solo se `SYNC_INCREMENTAL_ENABLED` è attivo (altrimenti fallback a full con warning). Scope `full` o `resource`; trigger `manual` o `read-through`.
+- Flag (default `false` se non impostati): `SYNC_INCREMENTAL_ENABLED`, `SYNC_ON_DEMAND_ENABLED`.
+- Limiti ([app/api/sync/start/route.ts](app/api/sync/start/route.ts)): `pageSize` default **100** (min 25, max 1000); `maxPages` default **1000** (max 5000); `overlapHours` default **24** (1..168).
+- Un solo job attivo alla volta (HTTP 409); i job rimasti `running`/`queued` oltre **10 minuti** vengono marcati interrotti all'avvio successivo.
+- **On-demand** (solo con `SYNC_ON_DEMAND_ENABLED=true`): le `GET /api/local/[resource]` possono avviare/attendere una sync della risorsa quando la cache è stale. TTL per risorsa: `clienti`/`fornitori` 24h, `articoli` 6h, `ordini`/`righeOrdine` 15min. Tuning: `SYNC_ON_DEMAND_ATTACH_WAIT_MS=3000`, `SYNC_ON_DEMAND_PAGE_SIZE=100`, `SYNC_ON_DEMAND_MAX_PAGES=1000`, `SYNC_ON_DEMAND_LOCK_TTL_MS=30000`.
+- **Storage:** `SYNC_STORAGE_PROVIDER` deve essere vuoto o `sqlserver`; qualunque altro valore produce l'errore "Storage provider non supportato: usare SYNC_STORAGE_PROVIDER=sqlserver".
 
-## 3) Endpoint locali frontend/backend
+### Documenti
 
-- Frontend: `http://localhost:3000`
-- API locale unica: `POST /api/dati` e `GET /api/dati`
+- Documenti per cliente/fornitore caricati con query mirate, pagine da 500 righe, fallback protetti e post-filtro contestuale; filtri SQL con vincolo `tipoCf`.
+- Ultimo fix (30/03/2026): stabilità della visibilità documenti dopo riavvio del servizio — dettagli in [soluzione.md](soluzione.md).
 
-`POST /api/dati` body tipico:
+## 5) Configurazione
 
-```json
-{
-  "ambiente": "1",
-  "utente": "TeamSa",
-  "azienda": "1",
-  "resourceType": "clienti|fornitori|articoli|ordini",
-  "filters": {},
-  "pageSize": 100,
-  "extendedMode": true
-}
-```
+- Copiare [.env.example](.env.example) in `.env.local` (ignorato da git) e sostituire i segnaposto. Nessuna credenziale reale nei file tracciati.
+- Riferimento variabili e chiamate API: [docs/AMBIENTE_UNICO_RIFERIMENTO.md](docs/AMBIENTE_UNICO_RIFERIMENTO.md).
+- Bootstrap DB una tantum: creare il database (default `TSApiLocalCache`) ed eseguire [sql/sqlserver/001_init.sql](sql/sqlserver/001_init.sql).
 
-`GET /api/dati` supporta:
+## 6) Avvio e controlli
 
-- test diretto cliente via `clienteId`
-- ricerca via `resourceType` + filtri querystring
+Vedi [README.md](README.md#avvio-e-arresto) per script di controllo e comandi. Verifiche rapide: `GET /api/local/meta`, `GET /api/sync/history`, `GET /api/local/clienti?pageSize=20`.
 
-## 4) Regole IMPORTANTI di paginazione (anomalia gestionale risolta)
+## 7) Verifiche e qualità
 
-### Comportamento reale gestionale
+- Ultime verifiche dichiarate nei commit del 29–30/03/2026: `npm run lint` OK, `npm run build` OK, sync end-to-end su SQL Server OK. Conteggi di riferimento (snapshot non garantito nel tempo): `cache_clienti` 107, `cache_fornitori` 523, `cache_articoli` 5224, `cache_ordini` 11291, `cache_righe_ordine` 61126 — fonti [soluzione.md](soluzione.md), [docs/PROJECT_HISTORY_COMPLETE.md](docs/PROJECT_HISTORY_COMPLETE.md), [docs/activity-log.md](docs/activity-log.md).
+- **Test automatici: assenti** (nessuno script `test` in `package.json`, nessun file di test nel repository). Coerente con il backlog `S1-T3` ("hardening test regressione") ancora da fare.
 
-La ricerca `_op=search` usa `pageNumber` **zero-based**:
+## 8) Backlog aperto (da riconciliare con il codice)
 
-- prima pagina = `pageNumber: 0`
-- seconda pagina = `pageNumber: 1`
+Backlog storico completo nel [vecchio handover archiviato](docs/archive/DEVELOPMENT_STATE_2026-03-28.md). Verifica testuale sul codice al 2026-12-21: le entità `DestinatarioMG`, `ListinoArticoloLI`, `DepositoMG`, `AnagraficaGenerale`, `ClienteFornitoreArticoloMG` non compaiono → funzionalità non implementate.
 
-Se si usa erroneamente `pageNumber: 1` come prima pagina, i risultati iniziano da offset avanzato e sembrano "mancare" record.
+- Lookup destinatari (`DestinatarioMG`) — da fare.
+- Ricerca listini articolo (`ListinoArticoloLI`) — da fare.
+- Lookup depositi/magazzini (`DepositoMG`) — da fare.
+- Anagrafica estesa clienti/fornitori (`Anagrafica`) — da fare.
+- Relazione cliente-fornitore-articolo (`ClienteFornitoreArticoloMG`) — da fare.
+- Workflow documento approve/decline e ricalcolo giacenze: operazioni write, richiedono feature flag, conferma e audit — da fare.
+- Hardening con test automatici (`S1-T3`) — da fare.
 
-### Fix applicato
+## 9) Mappa dei documenti
 
-- Default pagina lato backend impostato a `0`.
-- Sanificazione: `pageNumber >= 0`.
-- `pageSize` minima richiesta da UI/API locale: `100`.
-- Per stabilità contro anomalie remote su pageSize alte, internamente si usa raccolta a batch sicuri (`REMOTE_SAFE_PAGE_SIZE=50`) e ricomposizione risultati.
+| File | Ruolo | Stato |
+|---|---|---|
+| [README.md](README.md) | Guida operativa | Attuale |
+| [DEVELOPMENT_STATE.md](DEVELOPMENT_STATE.md) | Questo documento: stato tecnico corrente | Attuale |
+| [soluzione.md](soluzione.md) | Post-mortem ultimo fix stabilità documenti | Attuale |
+| [docs/AMBIENTE_UNICO_RIFERIMENTO.md](docs/AMBIENTE_UNICO_RIFERIMENTO.md) | Riferimento ambiente, variabili e API | Attuale |
+| [docs/api-specs-summary.md](docs/api-specs-summary.md) | Sintesi catalogo API Alyante | Riferimento |
+| [docs/PROJECT_HISTORY_COMPLETE.md](docs/PROJECT_HISTORY_COMPLETE.md) | Storia cronologica | Storico (agg. 30/03/2026) |
+| [docs/activity-log.md](docs/activity-log.md) | Log attività | Storico (agg. 30/03/2026) |
+| [docs/sviluppi futuri.md](docs/sviluppi%20futuri.md) | Proposta "TS-API Nexus" | **Proposta non approvata** |
+| [docs/archive/](docs/archive/) | Setup iniziale, readiness SQL, vecchio handover | Archivio |
 
-## 5) Ricerca estesa e fallback
+## 10) Nota sicurezza (2026-12-21)
 
-Modalità `extendedMode`:
-
-- prova anche campi non sempre supportati dal gestionale (es. nome/descrizione)
-- se il gestionale risponde con errore (`400` o `500`) o con lista vuota anomala, scatta fallback automatico:
-  - query con filtri sicuri
-  - filtro locale sui campi estesi
-
-Questo evita che la UI "non trovi" dati per limiti del motore search remoto.
-
-## 6) Campi di ricerca correnti (UI)
-
-### Clienti
-
-- `cliFor`
-- `dittaCg18`
-- `flgAttivo`
-- `tipoCf`
-- `nome` (esteso)
-- `partitaIva` (esteso)
-- `codiceFiscale` (esteso)
-
-### Fornitori
-
-- `cliFor`
-- `dittaCg18`
-- `flgAttivo`
-- `tipoCf`
-- `nome` (esteso)
-- `partitaIva` (esteso)
-- `codiceFiscale` (esteso)
-
-### Articoli
-
-- `codiceArticoloMG`
-- `ditta`
-- `flgArtesaur`
-- `descrizione` (esteso)
-
-### Ordini
-
-- `numdoc`
-- `sezdoc`
-- `tipodoc`
-
-## 7) Descrizioni articoli (problema risolto)
-
-Problema iniziale:
-
-- molte righe search avevano `currentDescription=null`
-- `datoDescrizione` spesso array vuoto
-- la tabella mostrava "-"
-
-Fix applicato:
-
-- normalizzazione campo `descrizione` articolo con fallback:
-  - `descrizione`
-  - `currentDescription`
-  - `datoDescrizione[].descart`
-  - `datoDescrizione[].descartest`
-- enrichment su dettaglio articolo (`GET /Articolo/{codice}`) quando mancante.
-
-Risultato: colonna descrizione popolata correttamente quando i dati esistono.
-
-## 8) Tabelle ordinabili (feature aggiunta)
-
-Le tabelle risultati sono ordinabili cliccando l'intestazione colonna.
-
-- Primo click: `ASC`
-- Secondo click: `DESC`
-- Criterio automatico:
-  - numeri
-  - date
-  - testo (`localeCompare`)
-
-## 9) File principali modificati
-
-- `<PROJECT_ROOT>\lib\api.ts`
-- `<PROJECT_ROOT>\app\api\dati\route.ts`
-- `<PROJECT_ROOT>\components\SearchForm.tsx`
-- `<PROJECT_ROOT>\components\DataTable.tsx`
-
-## 10) Verifiche effettuate (stato attuale)
-
-Verifiche API locali con `pageSize=100` e senza filtri (dopo fix paginazione):
-
-- `clienti`: 100 record (inizio corretto, non piu da 100+)
-- `fornitori`: 100 record
-- `articoli`: 100 record
-- `ordini`: 100 record
-
-Verificata anche ricerca estesa su nome/descrizione con fallback attivo.
-
-## 11) Note operative per ripartenza rapida
-
-1. Avvio:
-
-```powershell
-cd <PROJECT_ROOT>
-npm run dev -p 3000
-```
-
-Avvio robusto consigliato (pulizia automatica cache `.next`):
-
-```powershell
-cd <PROJECT_ROOT>
-npm run dev:clean -- -p 3000
-```
-
-2. Se Next.js mostra errori cache tipo `Cannot find module './xxx.js'` o `routes-manifest.json`:
-
-```powershell
-Get-Process node -ErrorAction SilentlyContinue | Stop-Process -Force
-Remove-Item -Recurse -Force .next
-npm run build
-npm run dev -p 3000
-```
-
-3. URL test rapido frontend:
-
-- `http://localhost:3000`
-
-## 12) Limiti noti
-
-- Alcuni campi estesi dipendono dalla qualità dati della base; se i valori non esistono a monte, il filtro non può restituire match.
-- `totalCount` del gestionale non è affidabile in alcune risposte (`0` anche con dati presenti), quindi non va usato come fonte unica.
-
-## 13) Decisioni architetturali consolidate
-
-- Mantenere `pageSize` minima utente = `100` (richiesta business/UI).
-- Isolare le anomalie del gestionale nel backend locale (`lib/api.ts`) per non sporcare la UX.
-- Usare fallback locale per campi "friendly" (nome cliente/fornitore, descrizione articolo).
-
-## 14) Riepilogo finale
-
-Stato stabile e pronto a evoluzioni:
-
-- autenticazione corretta
-- endpoint corretti
-- paginazione corretta (zero-based)
-- filtri principali funzionanti
-- descrizioni articolo visibili
-- tabelle ordinabili
-- pageSize minima 100 rispettata
-
-Questo documento è la base di continuità per riprendere lo sviluppo senza perdere contesto.
-
-## 15) Aggiornamento stato recente (ultimo sprint)
-
-- Corretto errore React in tabella (`Internal React error: Expected static flag was missing`) stabilizzando l'ordine degli hook nel componente tabella.
-- Stabilizzato il flusso di sviluppo locale con script dedicato:
-  - `npm run dev:clean -- -p 3000` (pulisce `.next` e avvia dev)
-- Corretto issue in ricerca fornitori su ragione sociale:
-  - campi avanzati sempre visibili nel form
-  - auto-attivazione ricerca estesa quando viene valorizzato un campo esteso (frontend + backend)
-- Verifica funzionale: filtro fornitori per nome (`AQUA`) restituisce correttamente `AQUA SPA`.
-
-## 16) TODO API implementabili da `swagger-api.json`
-
-### Priorità alta (impatto immediato UX/business)
-
-1. Dettaglio Ordine con righe documento
-- Endpoint: `POST /Documento?_op=search` + `POST /RigaDocumento?_op=search`
-- Obiettivo: dalla lista ordini aprire dettaglio con righe articolo, quantità, prezzi.
-- Beneficio: rende la sezione ordini realmente operativa.
-- Complessità: media.
-
-2. Destinatari per cliente/fornitore
-- Endpoint: `POST /DestinatarioMG?_op=search`
-- Obiettivo: aggiungere filtro/lookup destinatario nei flussi documenti e anagrafiche.
-- Beneficio: ricerca più precisa in contesti logistici/fatturazione.
-- Complessità: media.
-
-3. Ricerca listini articolo
-- Endpoint: `POST /ListinoArticoloLI?_op=search`, `POST /ListinoArticoloLI/_op=searchlistino`
-
-## 17) Aggiornamento recente
-
-- La classificazione documenti lato frontend ora considera sia i codici testuali sia i codici numerici osservati nei payload reali, per evitare che i documenti finiscano tutti in "Altri documenti".
-- La sincronizzazione accetta un numero di pagine di default piu alto (`maxPages=500`, limite massimo `1000`) per ridurre il rischio di troncamento sui dataset piu voluminosi.
-- Obiettivo: visualizzare prezzo/listino articolo per cliente/fornitore o listino.
-- Beneficio: completa scenario commerciale.
-- Complessità: media.
-
-### Priorità media
-
-4. Lookup depositi/magazzini
-- Endpoint: `POST /DepositoMG?_op=search`
-- Obiettivo: filtri per deposito nelle viste articoli/ordini.
-- Beneficio: maggiore controllo su disponibilità e contesto magazzino.
-- Complessità: bassa-media.
-
-5. Vista anagrafica completa (master)
-- Endpoint: `POST /Anagrafica?_op=search` e `GET /Anagrafica/{id}`
-- Obiettivo: unificare dati anagrafici avanzati (indirizzi, contatti, riferimenti).
-- Beneficio: campi friendly più ricchi nelle tabelle clienti/fornitori.
-- Complessità: media.
-
-6. Relazione cliente-fornitore-articolo
-- Endpoint: `POST /ClienteFornitoreArticoloMG?_op=search`
-- Obiettivo: mostrare articoli associati a specifico cliente/fornitore.
-- Beneficio: ricerca commerciale mirata.
-- Complessità: media.
-
-### Priorità bassa / avanzata
-
-7. Azioni documentali (approve/decline)
-- Endpoint: `POST /Documento/{approveId?}`, `POST /Documento/{declineId?}`
-- Obiettivo: workflow approvazione/rifiuto documenti dal frontend.
-- Beneficio: abilita processi operativi end-to-end.
-- Complessità: alta (richiede permessi e validazioni).
-
-8. Operazioni inventariali
-- Endpoint: `POST /GiacenzaMG/{._op=ricalcologiacenza?}`
-- Obiettivo: funzioni tecniche di ricalcolo giacenze.
-- Beneficio: manutenzione dati magazzino.
-- Complessità: alta e delicata (operazioni potenzialmente invasive).
-
-## 17) Piano implementativo consigliato (incrementale)
-
-1. Ordini + Righe documento (read-only)  
-2. Destinatari + DepositoMG (filtri/lookup)  
-3. ListinoArticoloLI (ricerca prezzi)  
-4. Anagrafica estesa unificata  
-5. Eventuali azioni operative (approve/decline, ricalcoli) con feature flag
-
-## 18) Note di sicurezza per future API write
-
-- Ogni endpoint `POST/PUT/DELETE` non read-only va protetto da:
-  - conferma utente esplicita
-  - log operazione
-  - feature flag ambiente (`dev/test/prod`)
-- Prima di abilitare write operation su `Documento` o `GiacenzaMG`, validare con utente i casi d'uso e i permessi reali dell'utenza API.
-
-## 19) Roadmap tecnica (Sprint 1-2-3)
-
-Legenda effort:
-- `S` = 0.5-1.5 giorni
-- `M` = 2-4 giorni
-- `L` = 5-8 giorni
-
-### Sprint 1 (fondamenta funzionali read-only)
-
-1. Dettaglio Ordini + Righe Documento
-- Effort: `M`
-- API: `Documento?_op=search`, `RigaDocumento?_op=search`
-- Deliverable:
-  - click su ordine -> pannello dettaglio
-  - tabella righe (articolo, descrizione, quantità, prezzo, totale)
-  - gestione loading/error dedicata
-- Dipendenze: nessuna
-
-2. Lookup Destinatari
-- Effort: `S`
-- API: `DestinatarioMG?_op=search`
-- Deliverable:
-  - filtro destinatario nelle ricerche ordini
-  - colonna destinatario in vista ordini (se disponibile)
-- Dipendenze: task 1 consigliato
-
-3. Hardening paginazione/filtri
-- Effort: `S`
-- API: già integrate
-- Deliverable:
-  - test automatici smoke su tutte le risorse principali
-  - regressione su pageNumber zero-based e pageSize 100
-- Dipendenze: nessuna
-
-### Sprint 2 (valore commerciale)
-
-4. Ricerca Listini Articolo
-- Effort: `M`
-- API: `ListinoArticoloLI?_op=search`, `ListinoArticoloLI/_op=searchlistino`
-- Deliverable:
-  - pagina/lista prezzi articolo
-  - filtri per articolo, listino, cliente/fornitore (se disponibile)
-  - colonne prezzo e validità
-- Dipendenze: nessuna
-
-5. Lookup Depositi/Magazzini
-- Effort: `S`
-- API: `DepositoMG?_op=search`
-- Deliverable:
-  - filtro deposito in articoli/ordini
-  - supporto selezione deposito con label descrittiva
-- Dipendenze: nessuna
-
-6. Anagrafica estesa (Clienti/Fornitori)
-- Effort: `M`
-- API: `Anagrafica?_op=search`, `Anagrafica/{id}`
-- Deliverable:
-  - arricchimento campi friendly (indirizzo, contatti, riferimenti)
-  - tooltip/dettaglio anagrafica in tabella
-- Dipendenze: task 3 consigliato
-
-### Sprint 3 (verticalizzazioni e operatività)
-
-7. Relazione Cliente-Fornitore-Articolo
-- Effort: `M`
-- API: `ClienteFornitoreArticoloMG?_op=search`
-- Deliverable:
-  - vista associazioni articolo per cliente/fornitore
-  - filtri incrociati (cli/for + articolo)
-- Dipendenze: Sprint 2 completato
-
-8. Workflow Documento (Approve/Decline) con feature flag
-- Effort: `L`
-- API: `Documento/{approveId?}`, `Documento/{declineId?}`
-- Deliverable:
-  - azioni esplicite con conferma
-  - audit log lato app
-  - abilitazione solo per ambiente autorizzato
-- Dipendenze: policy sicurezza condivisa
-
-9. Operazioni tecniche Magazzino (ricalcolo giacenze) con guard rail
-- Effort: `L`
-- API: `GiacenzaMG/{._op=ricalcologiacenza?}`
-- Deliverable:
-  - pannello operativo protetto
-  - doppia conferma + logging
-  - esecuzione controllata per ambiente
-- Dipendenze: policy sicurezza condivisa
-
-## 20) Backlog sintetico pronto-sprint
-
-Ordine consigliato di esecuzione:
-1. `S1-T1` Dettaglio ordini + righe documento (`M`)
-2. `S1-T2` Destinatari (`S`)
-3. `S1-T3` Hardening test regressione (`S`)
-4. `S2-T4` Listini articolo (`M`)
-5. `S2-T5` DepositoMG (`S`)
-6. `S2-T6` Anagrafica estesa (`M`)
-7. `S3-T7` Relazioni cli-for-articolo (`M`)
-8. `S3-T8` Approve/Decline documenti (`L`)
-9. `S3-T9` Ricalcolo giacenze (`L`)
-
-## 21) Kanban operativo
-
-Stato aggiornamento board: 2026-03-28
-
-### TODO
-
-- `S1-T2` Lookup destinatari (`S`)
-- `S1-T3` Hardening test regressione (`S`)
-- `S2-T4` Ricerca listini articolo (`M`)
-- `S2-T5` Lookup depositi/magazzini (`S`)
-- `S2-T6` Anagrafica estesa clienti/fornitori (`M`)
-- `S3-T7` Relazione cliente-fornitore-articolo (`M`)
-- `S3-T8` Workflow documento approve/decline (`L`)
-- `S3-T9` Operazioni ricalcolo giacenze (`L`)
-
-### IN-PROGRESS
-
-- Nessuna attività in corso.
-
-### DONE
-
-- `D-01` Integrazione auth API (`Basic Auth` + `Authorization-Scope`)
-- `D-02` Mappatura risorse principali (`clienti`, `fornitori`, `articoli`, `ordini`)
-- `D-03` Correzione paginazione zero-based (`pageNumber`)
-- `D-04` Page size minima utente a `100`
-- `D-05` Fallback ricerca estesa (`400/500/empty`) con filtro locale
-- `D-06` Arricchimento dati clienti/fornitori tramite endpoint dettaglio
-- `D-07` Normalizzazione descrizione articoli con fallback multipli
-- `D-08` Tabelle ordinabili (ASC/DESC, numeri/date/testo)
-- `D-09` Correzione errore React static flag (stabilizzazione hook order)
-- `D-10` Script di avvio robusto `dev:clean`
-- `D-11` Ripristino ricerca fornitori per ragione sociale (campi avanzati sempre visibili + auto extended mode)
-- `D-12` Completato `S1-T1`: drilldown `Ordini -> RigheDocumento` (pulsante `Righe`, pannello dettaglio righe, ricerca `RigaDocumento` via endpoint locale unico `/api/dati` con risorsa tecnica `righeOrdine`)
-
-### Regole board
-
-- Spostare massimo 1 task alla volta in `IN-PROGRESS` per ridurre contesto e regressioni.
-- Ogni task chiuso va copiato in `DONE` con ID progressivo `D-xx`.
-- A fine task aggiornare sempre:
-  - test eseguiti
-  - file toccati
-  - eventuali rischi residui
-
-## 22) Aggiornamento finale prima della sospensione
-
-Data aggiornamento: 2026-03-27
-
-### Nuove funzionalità completate
-
-- Drilldown `Clienti -> Documenti` implementato:
-  - pulsante `Documenti` per ogni riga cliente in tabella
-  - apertura pannello dedicato con documenti del cliente selezionato
-  - filtri pannello: `tipodoc`, `sezdoc`, `numdoc`
-- Filtro documenti per cliente reso affidabile:
-  - supporto filtro tecnico `cliforfatt` con fallback locale
-  - arricchimento ordini tramite dettaglio `Documento/{numReg}`
-  - lettura cliente da `clienteFornitoreMG.cliFor` quando i campi testata sono `null`
-- Correzione matcher filtri locali estesi:
-  - rispetto del `comparer` (equal / startsWith / endsWith / contains)
-  - eliminati match parziali non desiderati sui codici cliente.
-
-### Verifiche eseguite
-
-- Build produzione: `OK`
-- Test API locale filtro documenti cliente:
-  - richiesta ordini con `cliforfatt=16`
-  - risultato: `7` documenti
-  - controllo campione: tutti con `clienteFornitoreMG.cliFor = 16`
-
-### File toccati in questo step
-
-- `<PROJECT_ROOT>\\app\\page.tsx`
-- `<PROJECT_ROOT>\\components\\DataTable.tsx`
-- `<PROJECT_ROOT>\\lib\\api.ts`
-
-## 23) Stato sospensione
-
-- Stato progetto: `SOSPESO - STABILE`
-- Server verificato: avvio stabile consigliato in modalità production (`npm run start -- -p 3000`) o dev robusto (`npm run dev:clean -- -p 3000`).
-- Punto di ripartenza consigliato:
-  1. proseguire con `S1-T2` (lookup destinatari).
-  2. poi eseguire `S1-T3` (hardening test regressione).
-
-## 24) Ripartenza e avanzamento (2026-03-28)
-
-### Task completato
-
-- `S1-T1` Dettaglio ordini + righe documento: `COMPLETATO`
-
-### Cosa è stato implementato
-
-- Aggiunta risorsa tecnica locale `righeOrdine` mappata su entity gestionale `RigaDocumento`.
-- Esteso endpoint unico `POST/GET /api/dati` per supportare `resourceType=righeOrdine`.
-- Tabella ordini con nuova azione `Righe`:
-  - disponibile sia su ricerca ordini principale sia nel pannello `Clienti -> Documenti`.
-  - click su ordine apre pannello righe documento.
-- Nuovo pannello `Righe documento` in UI:
-  - mostra contesto documento (`tipodoc`, `sezdoc`, `numdoc`, `numReg`)
-  - mostra query tecnica eseguita
-  - tabella righe con colonne: riga, codice articolo, descrizione, quantità, UM, prezzo, totale.
-
-### Verifiche eseguite
-
-- Build produzione: `OK` (`npm run build`).
-
-### File toccati in questo step
-
-- `<PROJECT_ROOT>\\app\\page.tsx`
-- `<PROJECT_ROOT>\\components\\DataTable.tsx`
-- `<PROJECT_ROOT>\\lib\\api.ts`
-- `<PROJECT_ROOT>\\app\\api\\dati\\route.ts`
-
-## 25) Verifica runtime locale (2026-03-28)
-
-- Avvio eseguito con script robusto:
-  - `npm run dev:clean -- -p 3000`
-- Esito health-check:
-  - `GET http://localhost:3000` -> `200 OK`
-- Stato:
-  - server locale avviato e pronto per test manuali UI.
-
-## 26) Stato SQL Server e storage provider (2026-03-28)
-
-### Configurazione attiva
-
-- Provider storage locale: `sqlserver` (`SYNC_STORAGE_PROVIDER=sqlserver`)
-- Istanza SQL: `MSSQLSERVER` (localhost)
-- Database locale cache: `TSApiLocalCache`
-- Schema applicato: `sql/sqlserver/001_init.sql`
-
-### Verifiche effettuate
-
-- Connessione backend Node -> SQL Server: `OK`
-- Endpoint metadata locale su provider SQL:
-  - `GET /api/local/meta` risponde con dati da `sync_meta`/`sync_resource_meta`
-- Sync end-to-end su SQL Server: `OK`
-  - Job: `sync_1774696823200`
-  - Stato finale: `success`
-  - Errori: `0`
-
-### Snapshot conteggi tabelle dopo sync
-
-- `cache_clienti = 107`
-- `cache_fornitori = 523`
-- `cache_articoli = 3000` (run limitata da `maxPages` nel test)
-- `cache_ordini = 3000` (run limitata da `maxPages` nel test)
-- `cache_righe_ordine = 3000` (run limitata da `maxPages` nel test)
-- `sync_jobs = 2`
-- `sync_meta = 1`
-- `sync_resource_meta = 5`
-
-## 27) Bonifica workspace (2026-03-28)
-
-### Pulizia eseguita
-
-- Rimossi artefatti temporanei e log non necessari (`.tmp*`, `.dev*`, `.start*`, `tsconfig.tsbuildinfo`): `39` file eliminati.
-- Nessun file sorgente applicativo eliminato.
-
-### Vincolo operativo rispettato
-
-- Nessuna interruzione servizio durante la bonifica richiesta.
-- Verifica post-bonifica:
-  - `GET http://localhost:3000` -> `200`
-  - `GET /api/local/meta` -> `OK`
+- Credenziali reali (gestionale e utenza SQL applicativa) erano presenti in file tracciati (`.env.example`, `docs/AMBIENTE_UNICO_RIFERIMENTO.md`, `DEVELOPMENT_STATE.md`, `PROJECT_SETUP.md`). Il 2026-12-21 sono state rimosse dall'albero di lavoro e sostituite con segnaposto.
+- Le credenziali **restano nella storia git** (commit precedenti): ruotare le credenziali esposte (gestionale e utenza SQL) e aggiornare `.env.local`. La rotazione non è stata eseguita in questa sede.
