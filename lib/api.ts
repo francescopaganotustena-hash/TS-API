@@ -11,7 +11,7 @@ const GESTIONALE_AUTH_SCOPE = process.env.GESTIONALE_AUTH_SCOPE || "1";
 const MIN_PAGE_SIZE = 100;
 const REMOTE_SAFE_PAGE_SIZE = 50;
 
-export type ResourceType = "clienti" | "fornitori" | "articoli" | "ordini" | "righeOrdine";
+export type ResourceType = "clienti" | "fornitori" | "articoli" | "ordini" | "righeOrdine" | "progetti";
 
 export interface SearchFieldConfig {
   key: string;
@@ -57,6 +57,7 @@ const RESOURCE_ENTITY_MAP: Record<ResourceType, string> = {
   articoli: "Articolo",
   ordini: "Documento",
   righeOrdine: "RigaDocumento",
+  progetti: "Progetto",
 };
 
 const RESOURCE_SEARCH_FIELDS: Record<ResourceType, SearchFieldConfig[]> = {
@@ -159,6 +160,13 @@ const RESOURCE_SEARCH_FIELDS: Record<ResourceType, SearchFieldConfig[]> = {
     { key: "codartMg66", label: "Codice Articolo", placeholder: "es. ART001", comparer: 20, safe: true },
     { key: "descart", label: "Descrizione Riga", placeholder: "es. guarnizione", comparer: 20, safe: true },
   ],
+  progetti: [
+    { key: "codProg", label: "Codice Progetto", placeholder: "es. 312-17", comparer: 20, safe: true },
+    { key: "descrprog", label: "Descrizione Progetto", placeholder: "es. MARINCO", comparer: 20, safe: true },
+    { key: "codCliCg44", label: "Codice Cliente", placeholder: "es. 6", comparer: 0, safe: true },
+    { key: "ragsocCg16", label: "Cliente", placeholder: "es. MARINCO", comparer: 20, safe: true },
+    { key: "dittaCg18", label: "Ditta", placeholder: "es. 1", comparer: 0, safe: true },
+  ],
 };
 
 const RESOURCE_TABLE_COLUMNS: Record<ResourceType, TableColumnConfig[]> = {
@@ -208,6 +216,13 @@ const RESOURCE_TABLE_COLUMNS: Record<ResourceType, TableColumnConfig[]> = {
     { key: "um1", label: "UM", paths: ["um1", "um2"] },
     { key: "prezzo1", label: "Prezzo", paths: ["prezzo1", "prezzo2"] },
     { key: "importo", label: "Totale", paths: ["importo", "costotot"] },
+  ],
+  progetti: [
+    { key: "codProg", label: "Codice Progetto", paths: ["codProg"] },
+    { key: "descrprog", label: "Descrizione", paths: ["descrprog"] },
+    { key: "codCliCg44", label: "Codice Cliente", paths: ["codCliCg44"] },
+    { key: "ragsocCg16", label: "Cliente", paths: ["ragsocCg16"] },
+    { key: "dittaCg18", label: "Ditta", paths: ["dittaCg18"] },
   ],
 };
 
@@ -799,6 +814,7 @@ export function getResourceLabel(resourceType: ResourceType): string {
     articoli: "Articoli",
     ordini: "Ordini",
     righeOrdine: "Righe Ordine",
+    progetti: "Progetti",
   };
   return labels[resourceType];
 }

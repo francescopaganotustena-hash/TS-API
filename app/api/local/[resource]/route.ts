@@ -34,6 +34,7 @@ const RESOURCE_TTL_MS: Record<SyncResource, number> = {
   articoli: 6 * 60 * 60 * 1000,
   ordini: 15 * 60 * 1000,
   righeOrdine: 15 * 60 * 1000,
+  progetti: 24 * 60 * 60 * 1000,
 };
 
 const onDemandLocks = new Map<SyncResource, { jobId: string; startedAt: number }>();

@@ -1,6 +1,6 @@
 # TS-API Portal - Guida operativa
 
-Portale locale per esplorare dati Alyante (`clienti`, `fornitori`, `articoli`, `ordini`, `righeOrdine`) con cache SQL Server e sincronizzazione controllata.
+Portale locale per esplorare dati Alyante (`clienti`, `fornitori`, `articoli`, `ordini`, `righeOrdine`, `progetti`) con cache SQL Server e sincronizzazione controllata.
 
 - Questo README è la **guida operativa** (configurazione, avvio, uso quotidiano, API, troubleshooting).
 - Lo **stato tecnico corrente** è in [DEVELOPMENT_STATE.md](DEVELOPMENT_STATE.md).
@@ -63,8 +63,9 @@ Aprire `http://localhost:3000`.
 
 - **Full manuale (default):** unica modalità attiva se i flag non sono impostati.
 - **Incrementale:** con `SYNC_INCREMENTAL_ENABLED=true` il backend usa un delta basato sull'ultima sync riuscita; se il flag è `false` la richiesta incremental viene eseguita come full con un warning.
-- **Scope:** `scope.type=full` oppure `scope.type=resource` con `scope.resource` tra `clienti|fornitori|articoli|ordini|righeOrdine`; `scope.trigger` = `manual|read-through`.
-- **On-demand (read-through):** con `SYNC_ON_DEMAND_ENABLED=true` le `GET /api/local/[resource]` possono avviare/attendere una sync di risorsa quando la cache è stale (TTL: clienti/fornitori 24h, articoli 6h, ordini/righeOrdine 15min). Disattivato di default.
+- **Scope:** `scope.type=full` oppure `scope.type=resource` con `scope.resource` tra `clienti|fornitori|articoli|ordini|righeOrdine|progetti`; `scope.trigger` = `manual|read-through`.
+- **Progetti:** l'API `Progetto` non espone un campo data, quindi la richiesta incrementale per `progetti` ripiega automaticamente su una sync completa (con messaggio nel job). Gli altri sync incrementali restano invariati.
+- **On-demand (read-through):** con `SYNC_ON_DEMAND_ENABLED=true` le `GET /api/local/[resource]` possono avviare/attendere una sync di risorsa quando la cache è stale (TTL: clienti/fornitori/progetti 24h, articoli 6h, ordini/righeOrdine 15min). Disattivato di default.
 - **Limiti:** `pageSize` sync default 100 (min 25, max 1000); `maxPages` default 1000 (max 5000); `overlapHours` default 24 (1..168). Un solo job attivo alla volta; i job rimasti attivi oltre 10 minuti vengono marcati interrotti all'avvio successivo.
 - **Rollback incrementale:**
   1. Imposta `SYNC_INCREMENTAL_ENABLED=false`.
@@ -82,6 +83,7 @@ Aprire `http://localhost:3000`.
 - `GET /api/local/articoli?...`
 - `GET /api/local/ordini?...`
 - `GET /api/local/righeOrdine?...`
+- `GET /api/local/progetti?...`
 - `GET /api/local/meta`
 - `POST /api/sync/start`
 - `POST /api/sync/cancel`

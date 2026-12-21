@@ -17,7 +17,7 @@ import { TreeExplorer } from "@/components/explorer/TreeExplorer";
 import { DetailPanel } from "@/components/explorer/DetailPanel";
 import type { DetailField, ExplorerResource, ExplorerStatus, TreeNode } from "@/components/explorer/types";
 
-type MainResource = "clienti" | "fornitori" | "articoli" | "ordini";
+type MainResource = "clienti" | "fornitori" | "articoli" | "ordini" | "progetti";
 type Row = Record<string, unknown>;
 type DataByResource = Partial<Record<MainResource, Row[]>>;
 type PartyNameIndex = {
@@ -62,6 +62,11 @@ const RESOURCE_META: Record<MainResource, { title: string; description: string; 
     description: "Documenti classificati per tipologia",
     searchPlaceholder: "Cerca in ordini...",
   },
+  progetti: {
+    title: "Progetti",
+    description: "Progetti con codice, descrizione, cliente e ditta",
+    searchPlaceholder: "Cerca progetti per codice o descrizione...",
+  },
 };
 
 function buildSearchFilters(resource: MainResource, rawQuery: string): Record<string, string> {
@@ -85,6 +90,11 @@ function buildSearchFilters(resource: MainResource, rawQuery: string): Record<st
   if (resource === "ordini") {
     if (isNumeric) return { numdoc: query };
     return { tipodoc: query };
+  }
+
+  if (resource === "progetti") {
+    if (/^\d/.test(query)) return { codProg: query };
+    return { descrprog: query };
   }
 
   return {};
@@ -667,13 +677,14 @@ export default function Home() {
       fornitori: dataByResource.fornitori,
       articoli: dataByResource.articoli,
       ordini: dataByResource.ordini,
+      progetti: dataByResource.progetti,
     });
 
-    return ["clienti", "fornitori", "articoli", "ordini"].map((resource) => {
+    return (["clienti", "fornitori", "articoli", "ordini", "progetti"] as MainResource[]).map((resource) => {
       const stat = stats.items.find((item) => item.resourceType === resource);
       return {
         id: resource,
-        label: RESOURCE_META[resource as MainResource].title,
+        label: RESOURCE_META[resource].title,
         count: stat?.count ?? 0,
         status: resource === activeResource ? "Focus" : undefined,
         statusTone: resource === activeResource ? "active" : "neutral",
@@ -682,7 +693,7 @@ export default function Home() {
   }, [activeResource, dataByResource]);
 
   const loadOverview = useCallback(async () => {
-    const overviewResources: MainResource[] = ["clienti", "fornitori", "articoli", "ordini"];
+    const overviewResources: MainResource[] = ["clienti", "fornitori", "articoli", "ordini", "progetti"];
     const settled = await Promise.allSettled(
       overviewResources.map(async (resource) => {
         const rows = await fetchLocalRows({
@@ -1249,5 +1260,4 @@ export default function Home() {
     </main>
   );
 }
-
 

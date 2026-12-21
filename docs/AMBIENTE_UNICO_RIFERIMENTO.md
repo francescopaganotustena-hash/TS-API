@@ -70,7 +70,7 @@ Note operative:
 - `syncMode`: `"full"` oppure `"incremental"` (default `"full"`)
 - `overlapHours`: intero `1..168` (default `24`)
 - `scope.type`: `"full"` oppure `"resource"` (default `"full"`)
-- `scope.resource` (se `scope.type=resource`): `clienti|fornitori|articoli|ordini|righeOrdine`
+- `scope.resource` (se `scope.type=resource`): `clienti|fornitori|articoli|ordini|righeOrdine|progetti`
 - `scope.trigger`: `"manual"` oppure `"read-through"` (default `"manual"`)
 - `pageSize`: default `100` (min `25`, max `1000`)
 - `maxPages`: default `1000` (min `1`, max `5000`)
@@ -79,7 +79,7 @@ Note operative:
 
 Con `SYNC_ON_DEMAND_ENABLED=true`, una `GET /api/local/[resource]` può avviare/attendere una sync della risorsa quando la cache è stale. TTL per risorsa:
 
-- `clienti`, `fornitori`: 24 ore
+- `clienti`, `fornitori`, `progetti`: 24 ore
 - `articoli`: 6 ore
 - `ordini`, `righeOrdine`: 15 minuti
 
@@ -92,6 +92,7 @@ Con il flag a `false` (default) le GET locali servono solo la cache.
 - `GET /api/local/articoli`
 - `GET /api/local/ordini`
 - `GET /api/local/righeOrdine`
+- `GET /api/local/progetti`
 - `GET /api/local/meta`
 - `POST /api/sync/start`
 - `POST /api/sync/cancel`
@@ -175,5 +176,6 @@ Content-Type: application/json
 
 - `GET /api/local/meta` risponde senza errori.
 - `GET /api/sync/history` mostra job coerenti.
-- Query locali su `clienti`, `fornitori`, `articoli`, `ordini`, `righeOrdine` restituiscono dati.
+- Query locali su `clienti`, `fornitori`, `articoli`, `ordini`, `righeOrdine`, `progetti` restituiscono dati.
+- Per `progetti` l'incrementale non è disponibile (nessun campo data nel DTO `Progetto`): viene eseguita una sync completa con fallback esplicito.
 - Una sync `full + incremental` parte in differenziale dove esiste baseline valida.

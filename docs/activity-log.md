@@ -260,3 +260,13 @@ Analizzare il progetto TS-API Portal e recuperare le specifiche delle API dal ge
 - Avviata sync completa manuale: job `sync_1797846963064`, `syncMode=full`, `scope.type=full`, `pageSize=100`, `maxPages=1000`. Esito `success`, 0 errori, durata ~99 minuti (10:56 → 11:35).
 - Righe inserite: 78.271 totali — clienti 107, fornitori 523, articoli 5.224, ordini 11.291, righe ordine 61.126. Conteggi verificati via `/api/local/meta` e `/api/local/[resource]`, coerenti con lo snapshot di marzo 2026.
 - `/api/sync/history` mostra il job; pagine simulate, Explorer e ricerca ora hanno dati.
+
+### Nuova risorsa `progetti` e test di importazione
+
+- Aggiunto il ramo `progetti` con la stessa logica delle altre risorse: tipo `SyncResource`, mapping entità `Progetto` in `app/api/_syncEngine.ts` e `lib/api.ts`, chiave di merge `codProg`, tabella `cache_progetti` in `app/api/_syncStoreSqlServer.ts` e `sql/sqlserver/001_init.sql`, filtri SQL, TTL on-demand 24h, endpoint `/api/local/progetti` (automatico via `[resource]`), campo in `/api/dati`, voce "Progetti" nell'Explorer (`app/page.tsx`, `lib/explorerTree.ts`) e nella pagina Sync (`app/sync/page.tsx`).
+- Incrementale: il DTO `Progetto` non ha campi data, quindi per `progetti` la sync incrementale ripiega su full con messaggio esplicito; gli altri sync non cambiano.
+- DDL applicato con autenticazione Windows amministrativa (`sqlcmd -E`, `sysadmin`): l'utente applicativo `tsapi_app` non ha il permesso `CREATE TABLE`. Tabella e 5 indici creati, riga `sync_resource_meta` per `progetti` inserita.
+- Test: `npx tsc --noEmit` OK; `npm run build` OK; server di produzione riavviato con il nuovo bundle.
+- Test di importazione: job `sync_resource_progetti_1797849962640` (`scope.type=resource`, `syncMode=full`) → `success`, **110 progetti** importati, 0 errori, nessun codice mancante; `cache_progetti` ha 110 righe con 110 codici distinti.
+- Verifiche API: `/api/local/progetti` → count 110; filtro `descrprog=MARINCO` → 35; `codProg=312` → 1 (`312-17`); `codCliCg44=6` → 38; `codCliCg44=999999` → 0. `/api/local/meta` riporta `progetti.count=110`.
+- Verifica UI (browser): voce di sidebar "Progetti" con badge 110, albero progetti caricato (es. `312-17 - SW250 MARINCO - M/V SPLENDOR`), ricerca "KARA" filtra correttamente.

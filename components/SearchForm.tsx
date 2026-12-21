@@ -22,7 +22,7 @@ interface SearchFormProps {
   isLoading?: boolean;
 }
 
-const RESOURCE_TYPES: ResourceType[] = ["clienti", "fornitori", "articoli", "ordini"];
+const RESOURCE_TYPES: ResourceType[] = ["clienti", "fornitori", "articoli", "ordini", "progetti"];
 const MIN_PAGE_SIZE = 100;
 
 export default function SearchForm({ onSearch, onDirectClientTest, isLoading }: SearchFormProps) {

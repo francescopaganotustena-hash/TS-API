@@ -55,7 +55,7 @@ export interface DocumentDisplayInfo extends DocumentClassification {
 
 type AnyRecord = Record<string, unknown>;
 
-const RESOURCE_ORDER: ExplorerResource[] = ["clienti", "fornitori", "articoli", "ordini", "righeOrdine"];
+const RESOURCE_ORDER: ExplorerResource[] = ["clienti", "fornitori", "articoli", "ordini", "righeOrdine", "progetti"];
 
 const RESOURCE_LABELS: Record<ExplorerResource, string> = {
   clienti: "Clienti",
@@ -63,6 +63,7 @@ const RESOURCE_LABELS: Record<ExplorerResource, string> = {
   articoli: "Articoli",
   ordini: "Ordini",
   righeOrdine: "Righe Ordine",
+  progetti: "Progetti",
 };
 
 const DOCUMENT_CLASS_ORDER: DocumentClassKey[] = ["fatture", "ordini", "ddt", "altriDocumenti"];
@@ -156,6 +157,14 @@ const DETAIL_FIELD_TEMPLATES: Record<ExplorerResource, Array<{ label: string; pa
     { label: "UM", paths: ["um1", "um2", "um"], mono: true },
     { label: "Prezzo", paths: ["prezzo1", "prezzo2", "prezzo"], mono: true },
     { label: "Totale", paths: ["importo", "costotot", "totale"], mono: true },
+  ],
+  progetti: [
+    { label: "Codice progetto", paths: ["codProg", "codiceProgetto"], mono: true },
+    { label: "Descrizione", paths: ["descrprog", "descrizione"] },
+    { label: "Codice cliente", paths: ["codCliCg44", "codCliFor", "cliFor"], mono: true },
+    { label: "Cliente", paths: ["ragsocCg16", "ragioneSociale"] },
+    { label: "Ditta", paths: ["dittaCg18", "ditta"], mono: true },
+    { label: "Tipo progetto", paths: ["tipoprog", "tipoPd"] },
   ],
 };
 
@@ -527,6 +536,7 @@ function getResourceCode(resourceType: ExplorerResource, row: AnyRecord): string
     articoli: [["codiceArticoloMG"], ["codice"], ["id"]],
     ordini: [["numdoc"], ["numReg"], ["id"]],
     righeOrdine: [["progrRiga"], ["numReg"], ["codartMg66"], ["id"]],
+    progetti: [["codProg"], ["codiceProgetto"], ["id"]],
   };
 
   for (const paths of candidates[resourceType]) {
@@ -581,6 +591,11 @@ function getResourceLabel(
       if (article) return article;
       return code;
     }
+    case "progetti": {
+      const description = firstText(row, ["descrprog", "descrizione"]);
+      if (description) return code ? `${code} - ${description}` : description;
+      return code;
+    }
     default:
       return code;
   }
@@ -607,6 +622,8 @@ function getResourceSublabel(
     }
     case "righeOrdine":
       return firstText(row, ["qta1", "qta2", "quantita"]) ?? firstText(row, ["um1", "um2", "um"]) ?? undefined;
+    case "progetti":
+      return firstText(row, ["ragsocCg16", "ragioneSociale", "codCliCg44"]) ?? code;
     default:
       return code;
   }

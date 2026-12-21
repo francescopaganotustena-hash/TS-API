@@ -33,9 +33,12 @@ const ENTITY_MAP: Record<SyncResource, string> = {
   articoli: "Articolo",
   ordini: "Documento",
   righeOrdine: "RigaDocumento",
+  progetti: "Progetto",
 };
 
-const INCREMENTAL_FILTER_FIELDS: Record<SyncResource, string> = {
+// Campi data usati per il filtro incrementale. "progetti" non ha un campo data
+// esposto dall'API Alyante (ProgettoPDDTO): viene sempre sincronizzata in full.
+const INCREMENTAL_FILTER_FIELDS: Partial<Record<SyncResource, string>> = {
   clienti: "dtultagganag",
   fornitori: "dtultagganag",
   articoli: "dtultagganag",
@@ -49,6 +52,7 @@ const RESOURCE_TTL_MINUTES: Record<SyncResource, number> = {
   articoli: 6 * 60,
   ordini: 15,
   righeOrdine: 15,
+  progetti: 24 * 60,
 };
 
 const RESOURCE_SCOPE_JOB_PREFIX = "sync_resource";
@@ -177,6 +181,7 @@ async function fetchGestionalePage(params: {
     Articolo: "articoli",
     Documento: "ordini",
     RigaDocumento: "righeOrdine",
+    Progetto: "progetti",
   };
   const mappedResource = resourceByEntity[params.entityName];
   if (mappedResource && (!params.items || params.items.length === 0)) {
@@ -300,8 +305,7 @@ function getIncrementalThresholdIso(lastSuccessAt: string, overlapHours: number)
   return new Date(parsed - overlapMs).toISOString();
 }
 
-function buildIncrementalSearchItems(resource: SyncResource, thresholdIso: string): SearchItem[] {
-  const propertyName = INCREMENTAL_FILTER_FIELDS[resource];
+function buildIncrementalSearchItems(propertyName: string, thresholdIso: string): SearchItem[] {
   return [buildSearchItem(propertyName, thresholdIso, 12)];
 }
 
@@ -346,6 +350,11 @@ function buildResourceKey(resource: SyncResource, row: Record<string, unknown>):
       const numReg = valueFor("numReg", "num_reg");
       const progrRiga = valueFor("progrRiga", "progr_riga");
       if (numReg || progrRiga) return `${resource}:${numReg}:${progrRiga}`;
+      break;
+    }
+    case "progetti": {
+      const key = valueFor("codProg", "cod_prog", "codiceProgetto", "codice_progetto");
+      if (key) return `${resource}:${key}`;
       break;
     }
   }
@@ -495,8 +504,27 @@ async function syncResourceIncrementalPhase(params: {
     });
   }
 
+  const incrementalField = INCREMENTAL_FILTER_FIELDS[params.resource];
+  if (!incrementalField) {
+    await updateJobProgress(params.jobId, {
+      message: `Incrementale non disponibile per ${getResourceLabel(params.resource)}: l'API non espone un campo data, uso full`,
+    });
+    return syncResourceFullPhase({
+      jobId: params.jobId,
+      phaseIndex: params.phaseIndex,
+      phaseCount: params.phaseCount,
+      resource: params.resource,
+      config: params.config,
+      baseUrl: params.baseUrl,
+      authScope: params.authScope,
+      username: params.username,
+      password: params.password,
+      modeLabel: "full (fallback)",
+    });
+  }
+
   const entityName = ENTITY_MAP[params.resource];
-  const incrementalItems = buildIncrementalSearchItems(params.resource, thresholdIso);
+  const incrementalItems = buildIncrementalSearchItems(incrementalField, thresholdIso);
 
   await updateJobProgress(params.jobId, {
     phase: params.resource,

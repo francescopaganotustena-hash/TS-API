@@ -72,6 +72,10 @@ IF NOT EXISTS (SELECT 1 FROM dbo.sync_resource_meta WHERE resource = 'righeOrdin
 BEGIN
   INSERT INTO dbo.sync_resource_meta (resource, updated_at, row_count, updated_on) VALUES ('righeOrdine', NULL, 0, SYSUTCDATETIME());
 END;
+IF NOT EXISTS (SELECT 1 FROM dbo.sync_resource_meta WHERE resource = 'progetti')
+BEGIN
+  INSERT INTO dbo.sync_resource_meta (resource, updated_at, row_count, updated_on) VALUES ('progetti', NULL, 0, SYSUTCDATETIME());
+END;
 
 IF OBJECT_ID('dbo.cache_clienti', 'U') IS NULL
 BEGIN
@@ -177,4 +181,25 @@ BEGIN
   CREATE INDEX IX_cache_righe_numreg ON dbo.cache_righe_ordine(num_reg);
   CREATE INDEX IX_cache_righe_codart ON dbo.cache_righe_ordine(cod_articolo);
   CREATE INDEX IX_cache_righe_desc ON dbo.cache_righe_ordine(descrizione);
+END;
+
+IF OBJECT_ID('dbo.cache_progetti', 'U') IS NULL
+BEGIN
+  CREATE TABLE dbo.cache_progetti (
+    row_id BIGINT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+    cod_prog NVARCHAR(80) NULL,
+    descrizione NVARCHAR(400) NULL,
+    cod_cli_for INT NULL,
+    ragione_sociale NVARCHAR(255) NULL,
+    ditta INT NULL,
+    tipo_prog NVARCHAR(80) NULL,
+    tipo_pd NVARCHAR(80) NULL,
+    updated_at DATETIME2 NULL,
+    raw_json NVARCHAR(MAX) NOT NULL
+  );
+  CREATE INDEX IX_cache_progetti_codprog ON dbo.cache_progetti(cod_prog);
+  CREATE INDEX IX_cache_progetti_descrizione ON dbo.cache_progetti(descrizione);
+  CREATE INDEX IX_cache_progetti_codclifor ON dbo.cache_progetti(cod_cli_for);
+  CREATE INDEX IX_cache_progetti_ragionesociale ON dbo.cache_progetti(ragione_sociale);
+  CREATE INDEX IX_cache_progetti_ditta ON dbo.cache_progetti(ditta);
 END;

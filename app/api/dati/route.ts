@@ -4,7 +4,7 @@ import { fetchDirectClient, fetchGestionaleData, SearchParams } from "@/lib/api"
 const MIN_PAGE_SIZE = 100;
 
 function isResourceType(value: string): value is SearchParams["resourceType"] {
-  return ["clienti", "fornitori", "articoli", "ordini", "righeOrdine"].includes(value);
+  return ["clienti", "fornitori", "articoli", "ordini", "righeOrdine", "progetti"].includes(value);
 }
 
 export async function POST(request: NextRequest) {

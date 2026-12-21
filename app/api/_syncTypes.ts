@@ -1,4 +1,4 @@
-export type SyncResource = "clienti" | "fornitori" | "articoli" | "ordini" | "righeOrdine";
+export type SyncResource = "clienti" | "fornitori" | "articoli" | "ordini" | "righeOrdine" | "progetti";
 export type SyncMode = "full" | "incremental";
 export type SyncScopeType = "full" | "resource";
 export type SyncTrigger = "manual" | "read-through";
@@ -60,7 +60,7 @@ export interface SyncMeta {
   resources: Record<SyncResource, { updatedAt: string | null; count: number }>;
 }
 
-export const SYNC_RESOURCES: SyncResource[] = ["clienti", "fornitori", "articoli", "ordini", "righeOrdine"];
+export const SYNC_RESOURCES: SyncResource[] = ["clienti", "fornitori", "articoli", "ordini", "righeOrdine", "progetti"];
 
 export function isSyncResource(value: string): value is SyncResource {
   return SYNC_RESOURCES.includes(value as SyncResource);
@@ -78,6 +78,8 @@ export function getResourceLabel(resource: SyncResource): string {
       return "Ordini";
     case "righeOrdine":
       return "Righe ordine";
+    case "progetti":
+      return "Progetti";
   }
 }
 

@@ -8,7 +8,7 @@ Questo è l'**unico documento di stato corrente**. La guida operativa è [README
 
 ## 1) Obiettivo
 
-Portale locale (Next.js 15 App Router + TypeScript + Tailwind CSS + React 19) su `http://localhost:3000` per esplorare dati Alyante/gestionale — clienti, fornitori, articoli, ordini, righe ordine — con cache locale su SQL Server e sincronizzazione controllata.
+Portale locale (Next.js 15 App Router + TypeScript + Tailwind CSS + React 19) su `http://localhost:3000` per esplorare dati Alyante/gestionale — clienti, fornitori, articoli, ordini, righe ordine, progetti — con cache locale su SQL Server e sincronizzazione controllata.
 
 ## 2) Architettura del codice
 
@@ -32,8 +32,9 @@ Mappatura risorse → entità gestionale (in [lib/api.ts](lib/api.ts)):
 | `articoli` | `Articolo` |
 | `ordini` | `Documento` |
 | `righeOrdine` | `RigaDocumento` |
+| `progetti` | `Progetto` |
 
-Tabelle SQL (schema `dbo`): `sync_jobs`, `sync_meta`, `sync_resource_meta`, `cache_clienti`, `cache_fornitori`, `cache_articoli`, `cache_ordini`, `cache_righe_ordine`.
+Tabelle SQL (schema `dbo`): `sync_jobs`, `sync_meta`, `sync_resource_meta`, `cache_clienti`, `cache_fornitori`, `cache_articoli`, `cache_ordini`, `cache_righe_ordine`, `cache_progetti`.
 
 ## 4) Regole e comportamenti confermati nel codice (verifica 2026-12-21)
 
@@ -50,6 +51,7 @@ Tabelle SQL (schema `dbo`): `sync_jobs`, `sync_meta`, `sync_resource_meta`, `cac
 - Limiti ([app/api/sync/start/route.ts](app/api/sync/start/route.ts)): `pageSize` default **100** (min 25, max 1000); `maxPages` default **1000** (max 5000); `overlapHours` default **24** (1..168).
 - Un solo job attivo alla volta (HTTP 409); i job rimasti `running`/`queued` oltre **10 minuti** vengono marcati interrotti all'avvio successivo.
 - **On-demand** (solo con `SYNC_ON_DEMAND_ENABLED=true`): le `GET /api/local/[resource]` possono avviare/attendere una sync della risorsa quando la cache è stale. TTL per risorsa: `clienti`/`fornitori` 24h, `articoli` 6h, `ordini`/`righeOrdine` 15min. Tuning: `SYNC_ON_DEMAND_ATTACH_WAIT_MS=3000`, `SYNC_ON_DEMAND_PAGE_SIZE=100`, `SYNC_ON_DEMAND_MAX_PAGES=1000`, `SYNC_ON_DEMAND_LOCK_TTL_MS=30000`.
+- **Progetti** (aggiunta il 2026-12-21): l'API `Progetto` non espone un campo data (`ProgettoPDDTO`: `codProg`, `descrprog`, `codCliCg44`, `ragsocCg16`, `dittaCg18`, `tipoprog`, `tipoPd`, `codCausalePd61`, `codDestinMg22`, `codiceivaCg28`, `nodi`), quindi l'incrementale richiesto per `progetti` ripiega automaticamente su una sync completa con messaggio nel job. TTL on-demand: 24h. Filtri locali supportati: `codProg`/`descrprog` (LIKE), `codCliCg44`/`ditta` (uguaglianza), `ragsocCg16` (LIKE), `tipoprog`/`tipoPd` (LIKE).
 - **Storage:** `SYNC_STORAGE_PROVIDER` deve essere vuoto o `sqlserver`; qualunque altro valore produce l'errore "Storage provider non supportato: usare SYNC_STORAGE_PROVIDER=sqlserver".
 
 ### Documenti
@@ -62,6 +64,7 @@ Tabelle SQL (schema `dbo`): `sync_jobs`, `sync_meta`, `sync_resource_meta`, `cac
 - Copiare [.env.example](.env.example) in `.env.local` (ignorato da git) e sostituire i segnaposto. Nessuna credenziale reale nei file tracciati.
 - Riferimento variabili e chiamate API: [docs/AMBIENTE_UNICO_RIFERIMENTO.md](docs/AMBIENTE_UNICO_RIFERIMENTO.md).
 - Bootstrap DB una tantum: creare il database (default `TSApiLocalCache`) ed eseguire [sql/sqlserver/001_init.sql](sql/sqlserver/001_init.sql).
+- Le modifiche di schema (nuove tabelle/indici) vanno applicate con un login che abbia permessi DDL (es. `sqlcmd -S localhost -d TSApiLocalCache -E -i sql\sqlserver\001_init.sql` come amministratore Windows): l'utente applicativo `tsapi_app` non ha il permesso `CREATE TABLE`.
 
 ## 6) Avvio e controlli
 
@@ -72,6 +75,7 @@ Vedi [README.md](README.md#avvio-e-arresto) per script di controllo e comandi. V
 - Ultime verifiche dichiarate nei commit del 29–30/03/2026: `npm run lint` OK, `npm run build` OK, sync end-to-end su SQL Server OK. Conteggi di riferimento (snapshot non garantito nel tempo): `cache_clienti` 107, `cache_fornitori` 523, `cache_articoli` 5224, `cache_ordini` 11291, `cache_righe_ordine` 61126 — fonti [soluzione.md](soluzione.md), [docs/PROJECT_HISTORY_COMPLETE.md](docs/PROJECT_HISTORY_COMPLETE.md), [docs/activity-log.md](docs/activity-log.md).
 - Verifica del 2026-12-21: `npm run build` OK dopo il fix di tipo in [app/page.tsx](app/page.tsx) (`targetedFilters: Record<string, string>`). Con Node v24.22.3 il binario nativo `@next/swc-win32-x64-msvc` non si carica e Next usa il fallback WASM (build più lenta, esito OK).
 - Stato runtime al 2026-12-21: server di produzione avviato su porta 3000 (tutte le interfacce, raggiungibile su localhost, 10.0.0.55, 10.0.0.57 e 11.0.0.81). Sync completa di baseline eseguita con successo (job `sync_1797846963064`, 0 errori, ~99 minuti) quando il gestionale è tornato raggiungibile su `192.168.178.74:9080` (via VPN) e su `miorouter.homeip.net:9080` (URL in `.env.local`). Conteggi in cache verificati via API: clienti 107, fornitori 523, articoli 5224, ordini 11291, righeOrdine 61126 (78.271 righe totali), coerenti con lo snapshot di marzo 2026.
+- Test di importazione `progetti` del 2026-12-21: job `sync_resource_progetti_1797849962640` (`scope.type=resource`, `syncMode=full`), esito `success`, **110 progetti** importati (0 errori, 0 senza codice). Verifiche: `/api/local/progetti` count 110; filtro `descrprog=MARINCO` → 35, `codProg=312` → 1 (`312-17`), `codCliCg44=6` → 38; UI Explorer: voce "Progetti" con badge 110 e ricerca "KARA" funzionante.
 - **Test automatici: assenti** (nessuno script `test` in `package.json`, nessun file di test nel repository). Coerente con il backlog `S1-T3` ("hardening test regressione") ancora da fare.
 
 ## 8) Backlog aperto (da riconciliare con il codice)

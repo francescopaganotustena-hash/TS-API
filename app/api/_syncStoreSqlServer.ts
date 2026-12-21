@@ -25,7 +25,7 @@ const SQLSERVER_CONNECTION_STRING = process.env.SQLSERVER_CONNECTION_STRING?.tri
 const SQLSERVER_SCHEMA = sanitizeIdentifier(process.env.SQLSERVER_SCHEMA?.trim() ?? "dbo") ?? "dbo";
 const SQLSERVER_REQUEST_TIMEOUT_MS = Number(process.env.SQLSERVER_REQUEST_TIMEOUT_MS ?? "300000");
 const SQLSERVER_CONNECTION_TIMEOUT_MS = Number(process.env.SQLSERVER_CONNECTION_TIMEOUT_MS ?? "30000");
-const RESOURCE_ORDER: SyncResource[] = ["clienti", "fornitori", "articoli", "ordini", "righeOrdine"];
+const RESOURCE_ORDER: SyncResource[] = ["clienti", "fornitori", "articoli", "ordini", "righeOrdine", "progetti"];
 
 const RESOURCE_CONFIGS: Record<SyncResource, ResourceConfig> = {
   clienti: {
@@ -233,6 +233,53 @@ const RESOURCE_CONFIGS: Record<SyncResource, ResourceConfig> = {
       cod_articolo: toNullableString(getFirstPathValue(row, "codartMg66", "cod_articolo", "codArticolo", "codiceArticoloMG")),
       descrizione: toNullableString(getFirstPathValue(row, "descart", "estdescart", "descrizione", "description")),
       quantita: toNullableNumber(getFirstPathValue(row, "qta1", "qta2", "quantita", "qty")),
+      updated_at: toSqlDate(syncTime),
+      raw_json: safeJsonStringify(row),
+    }),
+  },
+  progetti: {
+    resource: "progetti",
+    tableName: "cache_progetti",
+    ddlColumns: [
+      "row_id BIGINT IDENTITY(1,1) NOT NULL PRIMARY KEY",
+      "cod_prog NVARCHAR(80) NULL",
+      "descrizione NVARCHAR(400) NULL",
+      "cod_cli_for INT NULL",
+      "ragione_sociale NVARCHAR(255) NULL",
+      "ditta INT NULL",
+      "tipo_prog NVARCHAR(80) NULL",
+      "tipo_pd NVARCHAR(80) NULL",
+      "updated_at DATETIME2 NULL",
+      "raw_json NVARCHAR(MAX) NOT NULL",
+    ],
+    indexStatements: [
+      "CREATE INDEX IX_cache_progetti_codprog ON {table}(cod_prog);",
+      "CREATE INDEX IX_cache_progetti_descrizione ON {table}(descrizione);",
+      "CREATE INDEX IX_cache_progetti_codclifor ON {table}(cod_cli_for);",
+      "CREATE INDEX IX_cache_progetti_ragionesociale ON {table}(ragione_sociale);",
+      "CREATE INDEX IX_cache_progetti_ditta ON {table}(ditta);",
+    ],
+    bulkColumns: [
+      { name: "cod_prog", type: (sql) => sql.NVarChar(80), nullable: true, maxLength: 80 },
+      { name: "descrizione", type: (sql) => sql.NVarChar(400), nullable: true, maxLength: 400 },
+      { name: "cod_cli_for", type: (sql) => sql.Int, nullable: true },
+      { name: "ragione_sociale", type: (sql) => sql.NVarChar(255), nullable: true, maxLength: 255 },
+      { name: "ditta", type: (sql) => sql.Int, nullable: true },
+      { name: "tipo_prog", type: (sql) => sql.NVarChar(80), nullable: true, maxLength: 80 },
+      { name: "tipo_pd", type: (sql) => sql.NVarChar(80), nullable: true, maxLength: 80 },
+      { name: "updated_at", type: (sql) => sql.DateTime2, nullable: true },
+      { name: "raw_json", type: (sql) => sql.NVarChar(sql.MAX), nullable: false },
+    ],
+    normalizeRow: (row, syncTime) => ({
+      cod_prog: toNullableString(getFirstPathValue(row, "codProg", "cod_prog", "codiceProgetto", "codice_progetto")),
+      descrizione: toNullableString(
+        getFirstPathValue(row, "descrprog", "descrizione", "descrizioneProgetto", "description")
+      ),
+      cod_cli_for: toNullableInt(getFirstPathValue(row, "codCliCg44", "cod_cli_for", "codCliFor", "cliFor")),
+      ragione_sociale: toNullableString(getFirstPathValue(row, "ragsocCg16", "ragioneSociale", "ragione_sociale")),
+      ditta: toNullableInt(getFirstPathValue(row, "dittaCg18", "ditta")),
+      tipo_prog: toNullableString(getFirstPathValue(row, "tipoprog", "tipoProg", "tipo_prog")),
+      tipo_pd: toNullableString(getFirstPathValue(row, "tipoPd", "tipo_pd")),
       updated_at: toSqlDate(syncTime),
       raw_json: safeJsonStringify(row),
     }),
@@ -651,6 +698,37 @@ function buildResourceFilterDescriptors(resource: SyncResource, filters: Record<
       }
       if (normalizedKey === "descart" || normalizedKey === "descrizione") {
         addLike("descrizione", value);
+        continue;
+      }
+    }
+
+    if (resource === "progetti") {
+      if (normalizedKey === "codprog" || normalizedKey === "codiceprogetto") {
+        addLike("cod_prog", value);
+        continue;
+      }
+      if (normalizedKey === "descrprog" || normalizedKey === "descrizione") {
+        addLike("descrizione", value);
+        continue;
+      }
+      if (normalizedKey === "codclicg44" || normalizedKey === "codclifor" || normalizedKey === "codcliente") {
+        addEqInt("cod_cli_for", value);
+        continue;
+      }
+      if (normalizedKey === "ragsoccg16" || normalizedKey === "ragionesociale" || normalizedKey === "cliente") {
+        addLike("ragione_sociale", value);
+        continue;
+      }
+      if (normalizedKey === "ditta" || normalizedKey === "dittacg18") {
+        addEqInt("ditta", value);
+        continue;
+      }
+      if (normalizedKey === "tipoprog") {
+        addLike("tipo_prog", value);
+        continue;
+      }
+      if (normalizedKey === "tipopd") {
+        addLike("tipo_pd", value);
         continue;
       }
     }

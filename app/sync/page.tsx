@@ -51,6 +51,7 @@ const RESOURCE_OPTIONS = [
   { value: "articoli", label: "Articoli" },
   { value: "ordini", label: "Ordini" },
   { value: "righeOrdine", label: "Righe ordine" },
+  { value: "progetti", label: "Progetti" },
 ] as const;
 
 function clampNumber(value: number, min: number, max: number): number {
@@ -498,4 +499,3 @@ export default function SyncPage() {
     </main>
   );
 }
-
