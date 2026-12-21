@@ -350,3 +350,8 @@ Analizzare il progetto TS-API Portal e recuperare le specifiche delle API dal ge
 - Su segnalazione utente (Console 312-17 mostrava ancora PROGETTO → AG1 con 150,00 € = 15 h × 10 €; le ore erano su una coppia non valida e il nodo ORE_LAVORO non compariva): spostati su `ORE_LAVORO`/`ORE_LAVORO` i 7 versamenti fuori piano (ID 39, 40, 41, 42, 43, 48, 49) con UPDATE su `PD44_CODNODO_PD0C` e `PD44_CODATTIVITA_PD0D`.
 - Verifica API dopo lo spostamento: 312-17 → ORE_LAVORO 15 h / 150 €; 333-19 → 7 h / 70 €; 339-21 → 2 h / 20 €; 362-22 → 3 h / 30 €; restano su PROG 331-19 (3 h / 30 €) e 336-20 (1 h / 10 €). Nessun versamento resta su coppie fuori piano.
 - La Console progetto va ricalcolata con "Calcolo costi": dopo il ricalcolo la WBS da doc mostrerà il nodo Ore di lavoro con il relativo costo (i 150,00 € di 312-17 non sono più su AG1).
+### Tutti i versamenti caricati spostati su ORE_LAVORO
+
+- Su segnalazione utente (confronto tra la maschera, che ora propone ORE_LAVORO, e la Console di 331-19 che mostra ancora 30,00 € su PROG/INGEGNERIA): spostati su `ORE_LAVORO`/`ORE_LAVORO` anche i versamenti prima lasciati su coppie valide (ID 44, 45, 47).
+- Esito: tutti i 10 versamenti caricati (31 h, 310 €) sono su `ORE_LAVORO`/`ORE_LAVORO`: 312-17 15 h/150 €, 333-19 7 h/70 €, 331-19 3 h/30 €, 362-22 3 h/30 €, 339-21 2 h/20 €, 336-20 1 h/10 € (verificato con `GET /api/wbs/ore` per progetto: perNodo = ORE_LAVORO).
+- Dopo lo spostamento i campi PD0C/PD0D restano quelli dell'ultimo calcolo (es. 331-19: PROG.COSTOEFFETTIVO=45, ORE_LAVORO=0): serve rilanciare "Calcolo costi" nella Console per il progetto; con 312-17 il ricalcolo aveva già portato `PD0D_ATTIVITA.ORE_LAVORO.COSTOEFFETTIVO` e `PD0C_NODO.ORE_LAVORO.COSTOEFFETTIVO` a 150 e azzerato PROGETTO.
