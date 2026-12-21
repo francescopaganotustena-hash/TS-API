@@ -428,6 +428,26 @@ function applyExtendedLocalFilter(rows: Record<string, unknown>[], filters: Exte
   );
 }
 
+async function mapWithConcurrency<T, R>(
+  items: T[],
+  limit: number,
+  mapper: (item: T, index: number) => Promise<R>
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let nextIndex = 0;
+  const workerCount = Math.max(1, Math.min(limit, items.length));
+  const workers = Array.from({ length: workerCount }, async () => {
+    while (true) {
+      const index = nextIndex;
+      nextIndex += 1;
+      if (index >= items.length) return;
+      results[index] = await mapper(items[index], index);
+    }
+  });
+  await Promise.all(workers);
+  return results;
+}
+
 async function enrichRows(
   rows: Record<string, unknown>[],
   resourceType: ResourceType,
@@ -491,6 +511,38 @@ async function enrichRows(
       })
     );
     return enriched;
+  }
+
+  if (resourceType === "progetti") {
+    // La _op=search di Progetto non espone i nodi WBS: li leggiamo dal dettaglio.
+    return mapWithConcurrency(rows, 8, async (row) => {
+      const existingNodi = Array.isArray(row.nodi) ? row.nodi : [];
+      if (existingNodi.length > 0) return row;
+
+      const codProg = row.codProg;
+      if (codProg === undefined || codProg === null || String(codProg).trim() === "") {
+        return { ...row, nodi: existingNodi };
+      }
+
+      try {
+        const url = new URL(
+          `${baseUrl}/v1/${encodeURIComponent(ambiente)}/Progetto/${encodeURIComponent(String(codProg))}`
+        );
+        url.searchParams.append("utente", utente);
+        url.searchParams.append("azienda", azienda);
+
+        const detail = await getByPath(url);
+        if (!detail) return { ...row, nodi: existingNodi };
+
+        return {
+          ...row,
+          ...detail,
+          nodi: Array.isArray(detail.nodi) ? detail.nodi : existingNodi,
+        };
+      } catch {
+        return { ...row, nodi: existingNodi };
+      }
+    });
   }
 
   if (resourceType === "ordini") {

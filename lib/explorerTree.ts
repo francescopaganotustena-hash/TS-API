@@ -99,6 +99,7 @@ const CHILD_GROUP_LABELS: Record<string, string> = {
   rows: "Righe",
   dettagli: "Dettagli",
   items: "Elementi",
+  nodi: "Sottofasi (WBS)",
 };
 
 const CHILD_RESOURCE_MAP: Record<string, ExplorerResource | null> = {
@@ -159,11 +160,30 @@ const DETAIL_FIELD_TEMPLATES: Record<ExplorerResource, Array<{ label: string; pa
     { label: "Totale", paths: ["importo", "costotot", "totale"], mono: true },
   ],
   progetti: [
-    { label: "Codice progetto", paths: ["codProg", "codiceProgetto"], mono: true },
-    { label: "Descrizione", paths: ["descrprog", "descrizione"] },
+    { label: "Codice progetto", paths: ["codProg", "codProgPd68", "codiceProgetto"], mono: true },
+    { label: "Codice WBS", paths: ["codNodo"], mono: true },
+    { label: "Descrizione", paths: ["descrprog", "descr", "descrizione"] },
+    { label: "Descrizione estesa", paths: ["descrestesa"] },
     { label: "Codice cliente", paths: ["codCliCg44", "codCliFor", "cliFor"], mono: true },
     { label: "Cliente", paths: ["ragsocCg16", "ragioneSociale"] },
     { label: "Ditta", paths: ["dittaCg18", "ditta"], mono: true },
+    { label: "Data inizio prevista", paths: ["datainizprev"], mono: true },
+    { label: "Data fine prevista", paths: ["datafinprev"], mono: true },
+    { label: "Data inizio pianificata", paths: ["datainizpian"], mono: true },
+    { label: "Data fine pianificata", paths: ["datafinpian"], mono: true },
+    { label: "Data inizio effettiva", paths: ["datainizeff"], mono: true },
+    { label: "Data fine effettiva", paths: ["datafineff"], mono: true },
+    { label: "Costo previsto manuale", paths: ["costoprevman"], mono: true },
+    { label: "Costo previsto calcolato", paths: ["costoprevcalc"], mono: true },
+    { label: "Costo effettivo", paths: ["costoeffettivo"], mono: true },
+    { label: "Costo ordinato", paths: ["costoordinato"], mono: true },
+    { label: "Importo", paths: ["importo"], mono: true },
+    { label: "Importo previsto calcolato", paths: ["impprevcalc"], mono: true },
+    { label: "Importo valore", paths: ["importoval"], mono: true },
+    { label: "Percentuale margine", paths: ["percmargine"], mono: true },
+    { label: "Durata", paths: ["duratagg"], mono: true },
+    { label: "Valuta", paths: ["valutaCg08"] },
+    { label: "Aliquota IVA", paths: ["alivaCg28"] },
     { label: "Tipo progetto", paths: ["tipoprog", "tipoPd"] },
   ],
 };
@@ -536,7 +556,7 @@ function getResourceCode(resourceType: ExplorerResource, row: AnyRecord): string
     articoli: [["codiceArticoloMG"], ["codice"], ["id"]],
     ordini: [["numdoc"], ["numReg"], ["id"]],
     righeOrdine: [["progrRiga"], ["numReg"], ["codartMg66"], ["id"]],
-    progetti: [["codProg"], ["codiceProgetto"], ["id"]],
+    progetti: [["codProg"], ["codiceProgetto"], ["codNodo"], ["id"]],
   };
 
   for (const paths of candidates[resourceType]) {
@@ -592,7 +612,7 @@ function getResourceLabel(
       return code;
     }
     case "progetti": {
-      const description = firstText(row, ["descrprog", "descrizione"]);
+      const description = firstText(row, ["descrprog", "descr", "descrizione"]);
       if (description) return code ? `${code} - ${description}` : description;
       return code;
     }
@@ -622,8 +642,14 @@ function getResourceSublabel(
     }
     case "righeOrdine":
       return firstText(row, ["qta1", "qta2", "quantita"]) ?? firstText(row, ["um1", "um2", "um"]) ?? undefined;
-    case "progetti":
-      return firstText(row, ["ragsocCg16", "ragioneSociale", "codCliCg44"]) ?? code;
+    case "progetti": {
+      const client = firstText(row, ["ragsocCg16", "ragioneSociale"]);
+      if (client) return client;
+      if (firstText(row, ["codNodo"])) {
+        return firstText(row, ["descrestesa", "datafinprev", "datafinpian", "datafineff"]) ?? undefined;
+      }
+      return code;
+    }
     default:
       return code;
   }

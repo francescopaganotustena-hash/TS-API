@@ -270,3 +270,12 @@ Analizzare il progetto TS-API Portal e recuperare le specifiche delle API dal ge
 - Test di importazione: job `sync_resource_progetti_1797849962640` (`scope.type=resource`, `syncMode=full`) → `success`, **110 progetti** importati, 0 errori, nessun codice mancante; `cache_progetti` ha 110 righe con 110 codici distinti.
 - Verifiche API: `/api/local/progetti` → count 110; filtro `descrprog=MARINCO` → 35; `codProg=312` → 1 (`312-17`); `codCliCg44=6` → 38; `codCliCg44=999999` → 0. `/api/local/meta` riporta `progetti.count=110`.
 - Verifica UI (browser): voce di sidebar "Progetti" con badge 110, albero progetti caricato (es. `312-17 - SW250 MARINCO - M/V SPLENDOR`), ricerca "KARA" filtra correttamente.
+
+### Import WBS (nodi) dentro il ramo progetti
+
+- In `lib/api.ts` (`enrichRows`) aggiunto per `progetti` l'arricchimento dal dettaglio `GET /Progetto/{codProg}`: la `_op=search` restituisce `nodi: []`, quindi i **nodi WBS** (`NodoPDDTO`) vengono letti dal dettaglio e uniti alla riga progetto (concorrenza 8 richieste; errore dettaglio → `nodi: []`). Vale per sync manuale, on-demand e `/api/dati`.
+- I nodi sono salvati integralmente nel `raw_json` di `cache_progetti` (nessuna modifica DDL): campi `codNodo`, `descr`, date previste/pianificate/effettive, costi, importo/importoval/impprevcalc, margine, durata, valuta, aliquota IVA, flag.
+- In `lib/explorerTree.ts`: gruppo figlio etichettato **"Sottofasi (WBS)"** per l'array `nodi`, codifica nodo via `codNodo`, etichetta `codNodo - descr`, template dettaglio estesi con le voci WBS (date, costi, importo, margine, valuta, aliquota IVA).
+- Test end-to-end: `npx tsc --noEmit` OK, `npm run build` OK, server produzione riavviato (PID 3212).
+- Job `sync_resource_progetti_1797850426838` (`scope.type=resource`, `syncMode=full`): `success`, 110 progetti, 0 errori, ~6 s.
+- Risultato: **1.243 nodi WBS** importati in **109 progetti** (es. `325-18` 15 nodi, `MARINCO-RICAMBI` 51 nodi); `TEST/00` senza nodi perché il dettaglio risponde 404 (gestito). Verificato via SQL (`raw_json`), via API (`/api/local/progetti` → `nodi` con tutti i campi) e in UI: `331-19 → Sottofasi (WBS) → COMMESSA` mostra "Costo effettivo 15" e "Costo ordinato 15". I dati sorgente hanno in gran parte date nulle e importi 0: i soli valori non nulli di costo sono i 3 nodi del progetto `331-19`.

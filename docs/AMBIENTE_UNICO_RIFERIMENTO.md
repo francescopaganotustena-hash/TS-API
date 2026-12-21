@@ -178,4 +178,5 @@ Content-Type: application/json
 - `GET /api/sync/history` mostra job coerenti.
 - Query locali su `clienti`, `fornitori`, `articoli`, `ordini`, `righeOrdine`, `progetti` restituiscono dati.
 - Per `progetti` l'incrementale non è disponibile (nessun campo data nel DTO `Progetto`): viene eseguita una sync completa con fallback esplicito.
+- La sync di `progetti` arricchisce ogni progetto con i nodi WBS letti dal dettaglio (`GET /Progetto/{codProg}` → campo `nodi`, array di `NodoPDDTO`), salvati in `cache_progetti.raw_json` e visibili nell'Explorer sotto "Sottofasi (WBS)".
 - Una sync `full + incremental` parte in differenziale dove esiste baseline valida.
