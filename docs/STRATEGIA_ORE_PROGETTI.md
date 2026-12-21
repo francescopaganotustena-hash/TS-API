@@ -204,3 +204,6 @@ La finestra Alyante **Interrogazione versamento tempi** filtra per `Data registr
 ### Verifica (2026-12-21) — ore nel Costo effettivo della Console progetto
 
 Dopo "Calcolo costi" con i versamenti #44/#45 (331-19, PROG + INGEGNERIA, 3 h × 10 €): PD0D_ATTIVITA.INGEGNERIA.PD0D_COSTOEFFETTIVO = 30 €; PD0C_NODO PROG/COMMESSA/PROGETTO COSTOEFFETTIVO da 15 a 45 €. Quindi la Console progetto (Situazione → Costi/ricavi) mostra il costo ore nel Costo effettivo, purché la coppia nodo/attività sia nei legami WBS e sia stato eseguito il Calcolo costi. I progetti senza piano WBS (es. 312-17) non attribuiscono il costo.
+### Nodo WBS "Ore di lavoro" (2026-12-21)
+
+Creato per tutti i 113 progetti di `PD68_PROGETTI` (ditta 1 e 2): nodo `ORE_LAVORO` ("Ore di lavoro") in `PD0C_NODO` + `PD0G_DISBAPROG`, attività `ORE_LAVORO` in `PD0D_ATTIVITA` e legame in `PD0H_LEGDISBAPROG` (`PD0H_INDTIPORIGA=1`). È un nodo radice trasversale, con costi a 0. La maschera `/wbs/ore` lo propone come predefinito; dopo re-sync `progetti` il nodo è in cache in 109/110 progetti (TEST/00 escluso, l'API non ne restituisce i nodi). I versamenti già caricati su coppie non valide restano da spostare su `ORE_LAVORO`/`ORE_LAVORO` per entrare nel Costo effettivo.

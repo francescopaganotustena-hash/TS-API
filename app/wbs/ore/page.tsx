@@ -193,7 +193,9 @@ export default function WbsOrePage() {
     setDipendente((prev) => prev || oreData.dipendenti.find((item) => item.codDip.length > 0)?.codDip || "");
     setNodo((prev) => {
       if (prev) return prev;
-      return nodeOptions[0]?.cod || oreData.nodi[0]?.cod || "";
+      // Predefinito: il nodo trasversale "Ore di lavoro" (creato su tutti i progetti), se presente
+      const oreNode = nodeOptions.find((item) => item.cod === "ORE_LAVORO");
+      return oreNode?.cod || nodeOptions[0]?.cod || oreData.nodi[0]?.cod || "";
     });
     setCostoOrario((prev) => (prev === "" ? String(oreData.defaults?.costoOrario ?? 10) : prev));
   }, [oreData, nodeOptions]);

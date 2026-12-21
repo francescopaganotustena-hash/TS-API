@@ -334,3 +334,14 @@ Analizzare il progetto TS-API Portal e recuperare le specifiche delle API dal ge
 
 - Dopo aver eseguito **Calcolo costi** nel gestionale, con i versamenti #44/#45 (331-19, nodo `PROG`, attività `INGEGNERIA`, 3 h, 10 €/h): verificato `PD0D_ATTIVITA.INGEGNERIA.PD0D_COSTOEFFETTIVO = 30` (prima 0); `PD0C_NODO` `PROG`, `COMMESSA` e `PROGETTO` `PD0C_COSTOEFFETTIVO` da 15 a **45** (`COSTOORDINATO` restano 15). Quindi la Console progetto (Situazione → Costi/ricavi) **mostra** il costo delle ore nel Costo effettivo: la precedente affermazione che la console non leggesse i versamenti era errata (gli indicatori documentali `PD0Q` non citano `PD44`, ma il calcolo costi sì).
 - Precondizione: le ore devono stare su una coppia nodo/attività **del piano WBS** (`PD0G`/`PD0H`) e va eseguito "Calcolo costi". Per **312-17** la WBS è vuota (`PD0G`/`PD0H`/`PD0D` assenti; solo nodo `PROGETTO`) e le ore sono su attività generica `AG1`: nessun costo attribuito alla WBS (la console ricostruisce l'albero dal versamento ma il Costo effettivo non si popola).
+### Nodo WBS "Ore di lavoro" su tutti i progetti (BEPWATER)
+
+- Su richiesta utente ("in tutti i progetti del Database crea un nodo chiamato Ore di lavoro. A questo agganceremo i versamenti tempi"): creata in transazione, per tutti i **113 progetti** di `PD68_PROGETTI` (110 ditta 1 + 3 ditta 2), la struttura:
+  - `PD0C_NODO`: nodo `ORE_LAVORO`, `PD0C_DESCR='Ore di lavoro'` (valuta/aliquota/stato 'N_APERTO' copiati da un nodo del progetto; costi/date a 0/null; GUID nuovo).
+  - `PD0D_ATTIVITA`: attività `ORE_LAVORO` "Ore di lavoro" (valuta EURO, IVA 22, costi 0).
+  - `PD0G_DISBAPROG`: nodo di piano `ORE_LAVORO` (nuovo nodo radice, identity).
+  - `PD0H_LEGDISBAPROG`: legame nodo→attività (`PD0H_INDTIPORIGA=1`, `PD0H_SEQCOMP=10`, `PD0H_QUANTITA=1`, `PD0H_TIPLEG=0`, `PD0H_FLAGQTAFISSA=0`, `PD0H_INDTRACLEG=0`, `PD0H_DTULTMOD=GETDATE()`). Il trigger `TRG_WM_PD0C_UPD_INS` ha inserito le righe `WM99_DRIVERSYNC` previste.
+  - Verifica: 113 nodi / 113 attività / 113 righe PD0G / 113 legami PD0H; `GET /api/wbs/ore?codProg=331-19` → nodi con attività `ORE_LAVORO`, `PROG`, `PV_INT`; prima `312-17` non aveva PD0G e ora ha `ORE_LAVORO` → `ORE_LAVORO`.
+- Sync locale progetti (job `sync_resource_progetti_1797862412406`, 110 progetti, success): nodo in cache in 109 progetti su 110 (TEST/00 non ha nodi dall'API Progetto).
+- Maschera `/wbs/ore`: nodo predefinito = `ORE_LAVORO`; nuova build, server PID 7104.
+- Nota: i 7 versamenti esistenti su coppie nodo/attività non valide (ID 39,40,41,42,43,48,49: 312-17 15 h, 339-21 2 h, 333-19 7 h, 362-22 3 h) restano come sono; vanno spostati su `ORE_LAVORO`/`ORE_LAVORO` per essere attribuiti nel Costo effettivo (non eseguito senza conferma).
