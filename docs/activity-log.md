@@ -345,3 +345,8 @@ Analizzare il progetto TS-API Portal e recuperare le specifiche delle API dal ge
 - Sync locale progetti (job `sync_resource_progetti_1797862412406`, 110 progetti, success): nodo in cache in 109 progetti su 110 (TEST/00 non ha nodi dall'API Progetto).
 - Maschera `/wbs/ore`: nodo predefinito = `ORE_LAVORO`; nuova build, server PID 7104.
 - Nota: i 7 versamenti esistenti su coppie nodo/attività non valide (ID 39,40,41,42,43,48,49: 312-17 15 h, 339-21 2 h, 333-19 7 h, 362-22 3 h) restano come sono; vanno spostati su `ORE_LAVORO`/`ORE_LAVORO` per essere attribuiti nel Costo effettivo (non eseguito senza conferma).
+### Aggancio dei versamenti esistenti al nodo ORE_LAVORO
+
+- Su segnalazione utente (Console 312-17 mostrava ancora PROGETTO → AG1 con 150,00 € = 15 h × 10 €; le ore erano su una coppia non valida e il nodo ORE_LAVORO non compariva): spostati su `ORE_LAVORO`/`ORE_LAVORO` i 7 versamenti fuori piano (ID 39, 40, 41, 42, 43, 48, 49) con UPDATE su `PD44_CODNODO_PD0C` e `PD44_CODATTIVITA_PD0D`.
+- Verifica API dopo lo spostamento: 312-17 → ORE_LAVORO 15 h / 150 €; 333-19 → 7 h / 70 €; 339-21 → 2 h / 20 €; 362-22 → 3 h / 30 €; restano su PROG 331-19 (3 h / 30 €) e 336-20 (1 h / 10 €). Nessun versamento resta su coppie fuori piano.
+- La Console progetto va ricalcolata con "Calcolo costi": dopo il ricalcolo la WBS da doc mostrerà il nodo Ore di lavoro con il relativo costo (i 150,00 € di 312-17 non sono più su AG1).
