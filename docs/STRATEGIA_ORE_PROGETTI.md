@@ -201,3 +201,6 @@ La finestra Alyante **Interrogazione versamento tempi** filtra per `Data registr
 - Aggiunto il riepilogo ore per progetto/nodo nell'Explorer (`GET /api/wbs/ore/summary`): sottoetichetta "Ore uomo … · Costo ore …" su progetto, nodo e gruppo "Sottofasi (WBS)"; dettaglio con Ore uomo / Costo ore e totali WBS.
 - I progetti senza struttura WBS (PD0G/PD0H) — es. `312-17` con il solo nodo `PROGETTO` — non hanno attività di progetto né legami: il form ora usa le attività generiche `PD66_ATTIVITAGEN` (AG1–AG4/ING), così il caricamento resta possibile (era già stato usato per le ore di 312-17). Per i progetti con struttura restano solo le coppie nodo/attività dei legami WBS.
 - Riallineate +1 h le date dei versamenti caricati dal portale prima del fix `useUTC` (ID 39–43).
+### Verifica (2026-12-21) — ore nel Costo effettivo della Console progetto
+
+Dopo "Calcolo costi" con i versamenti #44/#45 (331-19, PROG + INGEGNERIA, 3 h × 10 €): PD0D_ATTIVITA.INGEGNERIA.PD0D_COSTOEFFETTIVO = 30 €; PD0C_NODO PROG/COMMESSA/PROGETTO COSTOEFFETTIVO da 15 a 45 €. Quindi la Console progetto (Situazione → Costi/ricavi) mostra il costo ore nel Costo effettivo, purché la coppia nodo/attività sia nei legami WBS e sia stato eseguito il Calcolo costi. I progetti senza piano WBS (es. 312-17) non attribuiscono il costo.
