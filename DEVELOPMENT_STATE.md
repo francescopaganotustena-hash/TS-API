@@ -70,6 +70,8 @@ Vedi [README.md](README.md#avvio-e-arresto) per script di controllo e comandi. V
 ## 7) Verifiche e qualità
 
 - Ultime verifiche dichiarate nei commit del 29–30/03/2026: `npm run lint` OK, `npm run build` OK, sync end-to-end su SQL Server OK. Conteggi di riferimento (snapshot non garantito nel tempo): `cache_clienti` 107, `cache_fornitori` 523, `cache_articoli` 5224, `cache_ordini` 11291, `cache_righe_ordine` 61126 — fonti [soluzione.md](soluzione.md), [docs/PROJECT_HISTORY_COMPLETE.md](docs/PROJECT_HISTORY_COMPLETE.md), [docs/activity-log.md](docs/activity-log.md).
+- Verifica del 2026-12-21: `npm run build` OK dopo il fix di tipo in [app/page.tsx](app/page.tsx) (`targetedFilters: Record<string, string>`). Con Node v24.22.3 il binario nativo `@next/swc-win32-x64-msvc` non si carica e Next usa il fallback WASM (build più lenta, esito OK).
+- Stato runtime al 2026-12-21: server di produzione avviato su porta 3000 (tutte le interfacce). La cache SQL `TSApiLocalCache` risulta vuota (0 righe nelle tabelle `cache_*`, nessun job) e il gestionale non era raggiungibile (timeout su porta 9080): serve una sync completa di baseline appena l'API remota torna disponibile.
 - **Test automatici: assenti** (nessuno script `test` in `package.json`, nessun file di test nel repository). Coerente con il backlog `S1-T3` ("hardening test regressione") ancora da fare.
 
 ## 8) Backlog aperto (da riconciliare con il codice)

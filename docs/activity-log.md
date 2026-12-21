@@ -246,3 +246,10 @@ Analizzare il progetto TS-API Portal e recuperare le specifiche delle API dal ge
 - README consolidato come guida operativa; `DEVELOPMENT_STATE.md` riscritto come stato tecnico corrente; documenti superati spostati in `docs/archive/`; proposta "TS-API Nexus" marcata come non approvata.
 - Rimosse credenziali e host reali dai file tracciati; corretto `.env.example` (`SYNC_STORAGE_PROVIDER=sqlserver`, flag sync) e aggiornati i riferimenti non più validi.
 - Le credenziali restano nella storia git: la rotazione delle credenziali esposte è a carico del titolare.
+
+### Avvio in produzione e fix build
+
+- Corretto l'errore TypeScript in `app/page.tsx` che bloccava `npm run build` (`targetedFilters` tipizzato come `Record<string, string>`).
+- Build produzione completata con Node v24.22.3 / Next.js 15.5.14; avviso non bloccante: binario nativo `@next/swc-win32-x64-msvc` non caricabile su questo runtime (fallback WASM).
+- Server di produzione avviato su porta 3000 (in ascolto su tutte le interfacce): verificato HTTP 200 da localhost, 10.0.0.55, 10.0.0.57 e 11.0.0.81.
+- Cache SQL `TSApiLocalCache` raggiungibile ma vuota (0 righe in tutte le tabelle `cache_*`, nessun job di sync) e gestionale non raggiungibile in quel momento: sync baseline non eseguita.

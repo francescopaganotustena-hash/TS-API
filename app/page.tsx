@@ -835,7 +835,7 @@ export default function Home() {
           pageSize: searchContext.pageSize,
         };
         const docsPageSize = 500;
-        const targetedFilters =
+        const targetedFilters: Record<string, string> =
           activeResource === "fornitori"
             ? { cliforfatt: ownerCode }
             : { clifordest: ownerCode };
