@@ -12,7 +12,7 @@ import {
   listGenericActivities,
   listProjectActivities,
   listVersamenti,
-  listWbsNodes,
+  listWbsStructure,
 } from "@/lib/bepWater";
 
 export const dynamic = "force-dynamic";
@@ -28,9 +28,9 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Parametro codProg mancante" }, { status: 400 });
     }
 
-    const [dipendenti, nodi, attivita, attivitaGeneriche, versamenti] = await Promise.all([
+    const [dipendenti, wbsStructure, attivita, attivitaGeneriche, versamenti] = await Promise.all([
       listEmployees(),
-      listWbsNodes(codProg),
+      listWbsStructure(codProg),
       listProjectActivities(codProg),
       listGenericActivities(),
       listVersamenti(codProg),
@@ -79,7 +79,9 @@ export async function GET(request: NextRequest) {
       codProg,
       ditta: BEP_DITTA,
       dipendenti,
-      nodi,
+      nodi: wbsStructure.nodi,
+      wbsLinked: wbsStructure.linked,
+      attivitaPerNodo: wbsStructure.attivitaPerNodo,
       attivita,
       attivitaGeneriche,
       versamenti,

@@ -190,3 +190,6 @@ Scelte confermate dall'utente e realizzate:
 
 File aggiunti: `lib/bepWater.ts`, `app/api/wbs/ore/route.ts`, `app/wbs/ore/page.tsx`; modificati `app/wbs/page.tsx` (colonne Ore uomo / Costo ore, link "Carica ore"), `app/page.tsx` (link "Carica ore"), `.env.example`.
 Verifiche: vedi [activity-log.md](activity-log.md) — test #37 (2 h COMMESSA) e #38 (1 h PROGETTO), totale 3 h / 30 € sul progetto 331-19; validazione con nodo inesistente → HTTP 400 senza inserimento. I due versamenti di test sono lasciati sul progetto 331-19.
+### Correzione (2026-12-21) — aggancio ai legami WBS del gestionale
+
+Dopo la segnalazione "nel gestionale non vedo le ore caricate": il consuntivo WBS/Gantt di Alyante (SPPD_GANTTWBSDATA) aggancia PD44_VERSORE con PD44_CODNODO_PD0C = nodo e PD44_CODATTIVITA_PD0D = attività **solo** per le coppie presenti nei legami del piano (PD0G_DISBAPROG + PD0H_LEGDISBAPROG, PD0H_INDTIPORIGA=1). Per il progetto 331-19 l'attività INGEGNERIA è collegata al nodo PROG (non a PROGETTO/COMMESSA). Ora il form propone nodi del piano WBS e solo le attività collegate al nodo scelto; createVersamento rifiuta le coppie non valide (HTTP 400). I versamenti di test sono stati rifatti su PROG/INGEGNERIA (ID 44-45, 3 h, 30 €). Restano disponibili le attività generiche PD66 solo via API (non più esposte dal form).

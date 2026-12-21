@@ -242,6 +242,115 @@ export async function listWbsNodes(codProg: string): Promise<BepCodeLabel[]> {
     .filter((item) => item.cod.length > 0);
 }
 
+export interface BepWbsStructure {
+  /** true se il progetto ha la struttura WBS in PD0G/PD0H (aggiornata dal gestionale) */
+  linked: boolean;
+  nodi: BepCodeLabel[];
+  /** nodo WBS -> attività collegate nel piano (PD0H_INDTIPORIGA = 1) */
+  attivitaPerNodo: Record<string, BepCodeLabel[]>;
+}
+
+/**
+ * Struttura WBS del progetto come la conosce il gestionale: i nodi sono quelli di
+ * PD0G_DISBAPROG e le attività sono collegate ai nodi tramite PD0H_LEGDISBAPROG
+ * (PD0H_INDTIPORIGA = 1). Il consuntivo WBS/Gantt di Alyante (SPPD_GANTTWBSDATA)
+ * aggancia i versamenti con PD44_CODNODO_PD0C = nodo e PD44_CODATTIVITA_PD0D = attività
+ * di questi legami: un versamento con una coppia nodo/attività non prevista non
+ * compare nei consuntivi WBS.
+ */
+export async function listWbsStructure(codProg: string): Promise<BepWbsStructure> {
+  const connection = await getBepPool();
+
+  const nodesRequest = connection.request();
+  nodesRequest.input("ditta", mssql.Decimal(5), BEP_DITTA);
+  nodesRequest.input("codProg", mssql.NVarChar(50), codProg);
+  const nodeRows = await nodesRequest.query(`
+    SELECT DISTINCT
+      ISNULL(RTRIM(g.PD0G_CODNODO_PD0C), '') AS cod,
+      ISNULL(LTRIM(RTRIM(n.PD0C_DESCR)), '') AS descr
+    FROM dbo.PD0G_DISBAPROG g
+    LEFT JOIN dbo.PD0C_NODO n
+      ON n.PD0C_DITTA_CG18 = g.PD0G_DITTA_CG18
+     AND n.PD0C_CODPROG_PD68 = g.PD0G_CODPROG_PD68
+     AND n.PD0C_CODNODO = g.PD0G_CODNODO_PD0C
+    WHERE g.PD0G_DITTA_CG18 = @ditta AND RTRIM(g.PD0G_CODPROG_PD68) = @codProg
+    ORDER BY 1
+  `);
+  const nodi = (nodeRows.recordset as Record<string, unknown>[])
+    .map((row) => ({ cod: asText(row.cod), descr: asText(row.descr) }))
+    .filter((item) => item.cod.length > 0);
+
+  if (nodi.length === 0) {
+    return { linked: false, nodi: await listWbsNodes(codProg), attivitaPerNodo: {} };
+  }
+
+  const activitiesRequest = connection.request();
+  activitiesRequest.input("ditta", mssql.Decimal(5), BEP_DITTA);
+  activitiesRequest.input("codProg", mssql.NVarChar(50), codProg);
+  const activityRows = await activitiesRequest.query(`
+    SELECT DISTINCT
+      ISNULL(RTRIM(g.PD0G_CODNODO_PD0C), '') AS nodo,
+      ISNULL(RTRIM(h.PD0H_CODATTIVITA_PD0D), '') AS cod,
+      ISNULL(LTRIM(RTRIM(a.PD0D_DESCR)), '') AS descr
+    FROM dbo.PD0H_LEGDISBAPROG h
+    INNER JOIN dbo.PD0G_DISBAPROG g ON g.PD0G_IDDISBAPROG = h.PD0H_IDDISBAPROG_PD0G
+    LEFT JOIN dbo.PD0D_ATTIVITA a
+      ON a.PD0D_DITTA_CG18 = g.PD0G_DITTA_CG18
+     AND a.PD0D_CODPROG_PD68 = g.PD0G_CODPROG_PD68
+     AND a.PD0D_CODATTIVITA = h.PD0H_CODATTIVITA_PD0D
+    WHERE g.PD0G_DITTA_CG18 = @ditta
+      AND RTRIM(g.PD0G_CODPROG_PD68) = @codProg
+      AND h.PD0H_INDTIPORIGA = 1
+      AND h.PD0H_CODATTIVITA_PD0D IS NOT NULL
+      AND RTRIM(h.PD0H_CODATTIVITA_PD0D) <> ''
+    ORDER BY nodo, cod
+  `);
+  const attivitaPerNodo: Record<string, BepCodeLabel[]> = {};
+  for (const raw of activityRows.recordset as Record<string, unknown>[]) {
+    const nodo = asText(raw.nodo);
+    const cod = asText(raw.cod);
+    if (!nodo || !cod) continue;
+    const list = attivitaPerNodo[nodo] ?? [];
+    if (!list.some((item) => item.cod === cod)) list.push({ cod, descr: asText(raw.descr) });
+    attivitaPerNodo[nodo] = list;
+  }
+
+  return { linked: true, nodi, attivitaPerNodo };
+}
+
+/**
+ * Controlla che la coppia nodo/attività esista fra i legami WBS del progetto.
+ * Ritorna true anche quando il progetto non ha struttura WBS (nessun PD0G) o
+ * quando l'attività è un'attività generica (PD66_ATTIVITAGEN).
+ */
+export async function isWbsPairValid(codProg: string, codNodo: string, codAttivita: string): Promise<boolean> {
+  const connection = await getBepPool();
+  const request = connection.request();
+  request.input("ditta", mssql.Decimal(5), BEP_DITTA);
+  request.input("codProg", mssql.NVarChar(50), codProg);
+  request.input("codNodo", mssql.NVarChar(50), codNodo);
+  request.input("codAttivita", mssql.NVarChar(50), codAttivita);
+  const result = await request.query(`
+    SELECT
+      (SELECT COUNT(*) FROM dbo.PD66_ATTIVITAGEN
+        WHERE PD66_DITTA_CG18 = @ditta AND RTRIM(PD66_CODICEATT) = @codAttivita) AS generiche,
+      (SELECT COUNT(*) FROM dbo.PD0G_DISBAPROG
+        WHERE PD0G_DITTA_CG18 = @ditta AND RTRIM(PD0G_CODPROG_PD68) = @codProg) AS nodi_wbs,
+      (SELECT COUNT(*)
+        FROM dbo.PD0H_LEGDISBAPROG h
+        INNER JOIN dbo.PD0G_DISBAPROG g ON g.PD0G_IDDISBAPROG = h.PD0H_IDDISBAPROG_PD0G
+        WHERE g.PD0G_DITTA_CG18 = @ditta
+          AND RTRIM(g.PD0G_CODPROG_PD68) = @codProg
+          AND RTRIM(g.PD0G_CODNODO_PD0C) = @codNodo
+          AND h.PD0H_INDTIPORIGA = 1
+          AND RTRIM(h.PD0H_CODATTIVITA_PD0D) = @codAttivita) AS coppia
+  `);
+  const row = (result.recordset?.[0] ?? {}) as Record<string, unknown>;
+  if (asNumber(row.generiche) > 0) return true;
+  if (asNumber(row.nodi_wbs) === 0) return true;
+  return asNumber(row.coppia) > 0;
+}
+
 export async function listVersamenti(codProg: string): Promise<BepVersamento[]> {
   const connection = await getBepPool();
   const request = connection.request();
@@ -347,6 +456,13 @@ export async function createVersamento(input: CreateVersamentoInput): Promise<Cr
 
   const note = typeof input.note === "string" ? input.note.trim() : "";
   const commessa = typeof input.commessa === "string" ? input.commessa.trim() : "";
+
+  if (!(await isWbsPairValid(codProg, codNodo, codAttivita))) {
+    throw new BepValidationError(
+      0,
+      `L'attività "${codAttivita}" non è collegata al nodo WBS "${codNodo}" nel piano del progetto: il gestionale non la mostrerebbe nei consuntivi WBS. Scegliere una delle attività previste per il nodo.`
+    );
+  }
 
   const connection = await getBepPool();
   const transaction = new mssql.Transaction(connection);

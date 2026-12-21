@@ -48,6 +48,8 @@ interface OrePayload {
   codProg: string;
   dipendenti: Employee[];
   nodi: CodeLabel[];
+  wbsLinked: boolean;
+  attivitaPerNodo: Record<string, CodeLabel[]>;
   attivita: CodeLabel[];
   attivitaGeneriche: CodeLabel[];
   versamenti: Versamento[];
@@ -182,10 +184,24 @@ export default function WbsOrePage() {
   useEffect(() => {
     if (!oreData) return;
     setDipendente((prev) => prev || oreData.dipendenti.find((item) => item.codDip.length > 0)?.codDip || "");
-    setNodo((prev) => prev || oreData.nodi.find((item) => item.cod === "PROGETTO")?.cod || oreData.nodi[0]?.cod || "");
-    setAttivita((prev) => prev || oreData.attivita[0]?.cod || oreData.attivitaGeneriche[0]?.cod || "");
+    setNodo((prev) => {
+      if (prev) return prev;
+      const withActivities = oreData.nodi.find((item) => (oreData.attivitaPerNodo?.[item.cod]?.length ?? 0) > 0);
+      return withActivities?.cod || oreData.nodi[0]?.cod || "";
+    });
     setCostoOrario((prev) => (prev === "" ? String(oreData.defaults?.costoOrario ?? 10) : prev));
   }, [oreData]);
+
+  const nodeActivities = useMemo<CodeLabel[]>(() => {
+    if (!oreData) return [];
+    if (oreData.wbsLinked) return oreData.attivitaPerNodo?.[nodo] ?? [];
+    return oreData.attivita ?? [];
+  }, [oreData, nodo]);
+
+  // L'attività deve essere una di quelle collegate al nodo scelto nel piano WBS del gestionale
+  useEffect(() => {
+    setAttivita((prev) => (nodeActivities.some((item) => item.cod === prev) ? prev : nodeActivities[0]?.cod ?? ""));
+  }, [nodeActivities]);
 
   const selectedEmployee = useMemo(
     () => oreData?.dipendenti.find((item) => item.codDip === dipendente) ?? null,
@@ -382,26 +398,16 @@ export default function WbsOrePage() {
                       className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm text-slate-800"
                       required
                     >
-                      <option value="">— seleziona attività —</option>
-                      {oreData.attivita.length > 0 && (
-                        <optgroup label="Attività progetto">
-                          {oreData.attivita.map((item) => (
-                            <option key={`proj-${item.cod}`} value={item.cod}>
-                              {item.cod} — {item.descr}
-                            </option>
-                          ))}
-                        </optgroup>
-                      )}
-                      {oreData.attivitaGeneriche.length > 0 && (
-                        <optgroup label="Attività generiche">
-                          {oreData.attivitaGeneriche.map((item) => (
-                            <option key={`gen-${item.cod}`} value={item.cod}>
-                              {item.cod} — {item.descr}
-                            </option>
-                          ))}
-                        </optgroup>
-                      )}
+                      {nodeActivities.length === 0 && <option value="">— nessuna attività WBS per il nodo —</option>}
+                      {nodeActivities.map((item) => (
+                        <option key={`node-${item.cod}`} value={item.cod}>
+                          {item.cod} — {item.descr}
+                        </option>
+                      ))}
                     </select>
+                    <p className="mt-1 text-[10px] leading-snug text-slate-400">
+                      Attività collegate al nodo WBS nel piano del gestionale
+                    </p>
                   </div>
                 </div>
 
